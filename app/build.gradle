@@ -1,0 +1,35 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.alshami.masrufi'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.alshami.masrufi'
+        minSdk 24
+        targetSdk 34
+        versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger())
+        versionName '1.0.' + (System.getenv('GITHUB_RUN_NUMBER') ?: '0')
+    }
+    signingConfigs {
+        rel {
+            storeFile file('release.ks')
+            storePassword System.getenv('KS_PASS') ?: 'masrufi-key'
+            keyAlias 'masrufi'
+            keyPassword System.getenv('KS_PASS') ?: 'masrufi-key'
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.rel
+        }
+    }
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
