@@ -220,6 +220,7 @@ html{scroll-behavior:smooth}
 .card.fold.cl{padding-bottom:14px}.card.fold.cl>:not(h3){display:none}
 .card.fold>:not(h3){animation:f .22s ease}
 .card{box-shadow:0 2px 10px -6px rgba(14,60,48,.25)}
+.kr{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:10px}.kh{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.kh span{font-size:12.5px;color:var(--mute)}
 #printArea{display:none}
 @media print{
   body{background:#fff;padding:0}
@@ -278,14 +279,14 @@ html{scroll-behavior:smooth}
   <button data-p="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>الإعدادات</button>
 </nav>
 
-<div class="selbar" id="selBar"><span id="selN"></span><button onclick="exSel(true)">استثناء</button><button onclick="exSel(false)">إعادة</button><button onclick="delSel()" style="background:#fde8e1;color:#d9480f">حذف</button><button onclick="endSel()" style="background:transparent;color:#fff">إنهاء</button></div>
+<div class="selbar" id="selBar"><span id="selN"></span><button onclick="exSel(true)">استثناء</button><button onclick="exSel(false)">إعادة</button><button onclick="kindSel()">نوع</button><button onclick="delSel()" style="background:#fde8e1;color:#d9480f">حذف</button><button onclick="endSel()" style="background:transparent;color:#fff">إنهاء</button></div>
 <div class="sheet-bg" id="sheetBg"><div class="sheet" id="sheet"></div></div>
 <div id="toast"></div>
 <div id="printArea"></div>
 
 <script>
 'use strict';
-const VERSION='2.2.0',DEV_WA='https://wa.me/963968744241';
+const VERSION='2.3.0',DEV_WA='https://wa.me/963968744241';
 const MONTHS=['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'];
 const MSHORT=['ك2','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','ت1','ت2','ك1'];
 const PALETTE=['#0e7a63','#2f6fd6','#d9480f','#b7791f','#7c4dcc','#0e9384','#c2417a','#5f7a2b','#a16207','#6a7a74'];
@@ -306,7 +307,6 @@ let S=load();
 function load(){
   let d=null;try{d=JSON.parse(localStorage.getItem(KEY))}catch(e){}d=d||{};
   const s={arch:cleanTx(d.arch),trash:cleanTx(d.trash).slice(-5000),del:Array.isArray(d.del)?d.del.filter(x=>typeof x==='string').slice(-20000):[],tx:cleanTx(d.tx),cats:d.cats||DEF_CATS.slice(),learn:d.learn||{},roles:d.roles||{},maps:d.maps||{},set:Object.assign({rate:0,view:'sep',impCur:'SYP',ac:'USD'},d.set||{})};
-  Object.keys(s.roles).forEach(k=>{if(s.roles[k]!=='salary')delete s.roles[k]});
   if(!s.cats.includes(FX_CAT))s.cats.splice(s.cats.length-1,0,FX_CAT);if(!s.cats.includes(UNC))s.cats.push(UNC);s.set.view='sep';
   return s;
 }
@@ -315,7 +315,7 @@ function cleanTx(a){
   for(const t of a){if(!t||typeof t!=='object')continue;const amt=+t.amt;
     if(!/^\d{4}-\d{2}-\d{2}$/.test(t.date)||!(amt>0)||!['in','out'].includes(t.dir)||!['USD','SYP'].includes(t.cur))continue;
     out.push({id:/^[a-z0-9]{4,24}$/.test(t.id)?t.id:uid(),date:t.date,dir:t.dir,amt,cur:t.cur,party:str(t.party,60),note:str(t.note,160),cat:str(t.cat,40)||'غير مصنف',src:str(t.src,80),hash:str(t.hash,200),
-      ex:!!t.ex,dt:Number.isFinite(+t.dt)?+t.dt:0,time:/^\d{2}:\d{2}(:\d{2})?$/.test(t.time)?t.time:'',acc:/^[\d*]{0,4}$/.test(t.acc||'')?(t.acc||''):'',opId:/^\d{0,20}$/.test(t.opId||'')?(t.opId||''):''})}
+      k:['salary','fx','none'].includes(t.k)?t.k:'',ex:!!t.ex,dt:Number.isFinite(+t.dt)?+t.dt:0,time:/^\d{2}:\d{2}(:\d{2})?$/.test(t.time)?t.time:'',acc:/^[\d*]{0,4}$/.test(t.acc||'')?(t.acc||''):'',opId:/^\d{0,20}$/.test(t.opId||'')?(t.opId||''):''})}
   return out;
 }
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('تعذر الحفظ: الذاكرة ممتلئة')}}
@@ -343,9 +343,10 @@ function dirOf(s){const t=normText(s);const i=IN_RX.test(t),o=OUT_RX.test(t);ret
 function curOf(s,def){const t=normText(s);return /\$|usd|دولار/i.test(t)?'USD':/ل\.?\s?س|syp|ليرة/i.test(t)?'SYP':def}
 
 const roleOf=p=>S.roles[normText(p||'')]||'';
-const isFx=t=>t.cat===FX_CAT;
+const isFx=t=>t.k==='fx'||(t.k!=='none'&&(roleOf(t.party)==='fx'||t.cat===FX_CAT));
+const isSal=t=>t.dir==='in'&&!t.ex&&(t.k==='salary'||(t.k!=='none'&&(roleOf(t.party)==='salary'||t.cat===SAL_CAT)));
 function catFor(party,note,dir){
-  const p=normText(party),ro=S.roles[p];
+  const p=normText(party),ro=S.roles[p];if(ro==='fx')return FX_CAT;
   if(dir==='in')return ro==='salary'?SAL_CAT:/تصريف|صراف/.test(normText(note))?FX_CAT:IN_CAT;if(p&&S.learn[p]&&S.cats.includes(S.learn[p]))return S.learn[p];
   const txt=p+' '+normText(note);for(const [r,c] of KW_CATS)if(r.test(txt)&&S.cats.includes(c))return c;
   return UNC;
@@ -362,7 +363,7 @@ function val(t,cur){if(t.cur===cur)return t.amt;if(isUni()&&cur==='USD'&&t.cur==
 function curs(){return isUni()?['USD']:['USD','SYP']}
 function anaCur(){return S.set.ac==='SYP'?'SYP':'USD'}
 function fxTot(list,cur){let o=0,i=0,n=0;list.forEach(t=>{if(t.cur!==cur||!isFx(t)||t.ex)return;n++;if(t.dir==='out')o+=t.amt;else i+=t.amt});return{o,i,n}}
-function tot(list,cur){let o=0,i=0,n=0,miss=0,sal=0;for(const t of list){if(isFx(t)||t.ex)continue;const v=val(t,cur);if(v===null){if(isUni())miss++;continue}n++;if(t.dir==='in'&&t.cat===SAL_CAT)sal+=v;if(t.dir==='out')o+=v;else i+=v}return{o,i,n,miss,sal}}
+function tot(list,cur){let o=0,i=0,n=0,miss=0,sal=0;for(const t of list){if(isFx(t)||t.ex)continue;const v=val(t,cur);if(v===null){if(isUni())miss++;continue}n++;if(isSal(t))sal+=v;if(t.dir==='out')o+=v;else i+=v}return{o,i,n,miss,sal}}
 
 // ---------- الفترة: راتب إلى راتب، أو شهر، أو سنة ----------
 const now=new Date();
@@ -370,7 +371,7 @@ const pad2=n=>String(n).padStart(2,'0');
 const tkey=t=>t.date+' '+(t.time||'00:00:00');
 function addDays(d,n){const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+n);return x.getFullYear()+'-'+pad2(x.getMonth()+1)+'-'+pad2(x.getDate())}
 // كل دفعة راتب (وارد من مرسل الراتب) تبدأ فترة جديدة
-function cycles(){return [...new Set(S.tx.filter(t=>t.dir==='in'&&!t.ex&&roleOf(t.party)==='salary').map(tkey))].sort()}
+function cycles(){return [...new Set(S.tx.filter(isSal).map(tkey))].sort()}
 function mkCycle(i){const c=cycles();if(!c.length)return null;if(i<-1||i>c.length-1)return null;return{m:'c',i,s:i<0?'0000':c[i],e:i+1<c.length?c[i+1]:null}}
 function cycleAt(key){const c=cycles();if(!c.length)return null;let i=-1;c.forEach((x,j)=>{if(x<=key)i=j});return mkCycle(i)}
 const firstDate=()=>S.tx.map(t=>t.date).sort()[0]||now.toISOString().slice(0,10);
@@ -424,7 +425,7 @@ function netAll(c){let n=0;for(const t of recs())if(t.cur===c)n+=t.dir==='in'?t.
 function balTo(c,d,incl){let n=opening(c);for(const t of S.tx)if(t.cur===c&&!t.ex&&(incl?t.date<=d:t.date<d))n+=t.dir==='in'?t.amt:-t.amt;return Math.round(n*100)/100}
 function exNet(list,c){let n=0;list.forEach(t=>{if(t.ex&&t.cur===c)n+=t.dir==='in'?t.amt:-t.amt});return n}
 // بطاقات اللوحة تُطوى بالضغط على عنوانها، وتُحفظ حالتها
-const FOLD_OPEN=['الحركة اليومية','الحركة الشهرية','أين يذهب المال'];
+const FOLD_OPEN=['الرواتب والصراف','الحركة اليومية','الحركة الشهرية','أين يذهب المال'];
 function foldCards(el){el.querySelectorAll(':scope > .card').forEach(c=>{const h=c.querySelector(':scope > h3');if(!h)return;const k=h.textContent.trim().replace(/\s+/g,' ').slice(0,30),st=(S.set.fold||{})[k];
   c.classList.add('fold');if(st===undefined?!FOLD_OPEN.some(x=>k.startsWith(x)):st)c.classList.add('cl');
   h.onclick=()=>{c.classList.toggle('cl');S.set.fold=Object.assign({},S.set.fold,{[k]:c.classList.contains('cl')});save()}})}
@@ -439,6 +440,7 @@ function renderDash(){
   const last=S.tx.map(t=>t.date).sort().pop(),wal=c=>Math.round((opening(c)+netAll(c))*100)/100;
   h+=`<div class="wallet"><div class="wt"><b>باقي في المحفظة</b><span>الرصيد السابق ${fmtT(opening('USD'),'USD')} و${fmtT(opening('SYP'),'SYP')}، وبعد كل العمليات حتى ${last}</span></div>
     <div class="g2"><div class="wv"><small>دولار</small><b style="font-size:${bigSz(wal('USD'),'USD')+6}px">${fmt(wal('USD'),'USD')}</b></div><div class="wv"><small>ليرة سورية</small><b style="font-size:${bigSz(wal('SYP'),'SYP')+6}px">${fmt(wal('SYP'),'SYP')}</b></div></div><div class="g3"><button class="btn sec" onclick="prevSheet()">رصيد سابق</button><button class="btn sec" onclick="balSheet()">رصيدي الآن</button><button class="btn" onclick="fxSheet()">تصريف</button></div></div>`;
+  h+=kindCard();
   // الفترة: ورد، تصريف، صرفت، بقي
   const panels=['USD','SYP'].map(c=>{const a=tot(list,c),b=tot(prev,c),fx=fxTot(list,c),nm=c==='USD'?'دولار':'ليرة سورية',b0=balBefore(c,ps),b1=balBefore(c,pe),left=Math.round((b1-b0)*100)/100;
     let chg='';if(b.o>0){const p=Math.round((a.o-b.o)/b.o*100);chg=`<span class="chg">${p>=0?'▲':'▼'} صرفت ${Math.abs(p)}% ${p>=0?'أكثر':'أقل'} من ${plp}</span>`}
@@ -604,7 +606,7 @@ function renderPeople(l){
     const ro=roleOf(p),parts=[];['USD','SYP'].forEach(c=>{if(o[c].o)parts.push(`<span class="out">−${fmt(o[c].o,c)}</span>`);if(o[c].i)parts.push(`<span class="in">+${fmt(o[c].i,c)}</span>`)});
     return `<div class="row" onclick="partySheet(${esc(JSON.stringify(p))})"><div class="av" style="background:${avColor(p)}">${esc(initial(p))}</div><div class="nm"><div>${esc(p)}</div><small>${o.n} عملية${ro?` · <span class="tag" style="background:${ro==='fx'?'#efe8fb':'#e3f4e6'};color:${ro==='fx'?'#7c4dcc':'var(--in)'}">${ROLE_LBL[ro]}</span>`:o.cat?` · <span style="color:${catColor(o.cat)}">${esc(o.cat)}</span>`:''}</small></div><div class="amt" style="font-size:13px;line-height:1.5">${parts.join('<br>')}</div></div>`}).join('')}</div>`;
 }
-function setRole(p,ro){setTimeout(()=>{if(P.m!=='c'&&(S.set.pm||'c')==='c'&&cycles().length){P=mkCycle(cycles().length-1);syncMode();return render()}if(P.m==='c'){const q=cycleAt(pDate()+' 23:59:59')||mkCycle(cycles().length-1);if(q)P=q;else{P={m:'m',k:now.toISOString().slice(0,7)};syncMode()}render()}},0);const key=normText(p);if(ro)S.roles[key]=ro;else delete S.roles[key];let n=0;S.tx.forEach(t=>{if(normText(t.party||'')===key){t.cat=catFor(t.party,t.note,t.dir);n++}});return n}
+function setRole(p,ro){setTimeout(()=>{if(P.m!=='c'&&(S.set.pm||'c')==='c'&&cycles().length){P=mkCycle(cycles().length-1);syncMode();return render()}if(P.m==='c'){const q=cycleAt(pDate()+' 23:59:59')||mkCycle(cycles().length-1);if(q)P=q;else{P={m:'m',k:now.toISOString().slice(0,7)};syncMode()}render()}},0);const key=normText(p);if(ro)S.roles[key]=ro;else delete S.roles[key];let n=0;S.tx.forEach(t=>{if(normText(t.party||'')===key){t.k='';t.cat=catFor(t.party,t.note,t.dir);n++}});return n}
 window.partySheet=function(p){
   const key=normText(p),all=S.tx.filter(t=>normText(t.party||'بدون اسم')===key||(!t.party&&p==='بدون اسم')),inPer=all.filter(t=>inP(t)).sort((a,b)=>b.date.localeCompare(a.date)||(b.time||'').localeCompare(a.time||''));
   const cs=['USD','SYP'].map(c=>{const a=all.filter(t=>t.cur===c);if(!a.length)return '';const o=a.filter(t=>t.dir==='out').reduce((s,t)=>s+t.amt,0),i=a.filter(t=>t.dir==='in').reduce((s,t)=>s+t.amt,0);return `<div>${c==='USD'?'دولار':'ليرة'} (كل الفترات)${o?`<b class="out">−${fmt(o,c)}</b>`:''}${i?`<b class="in" style="font-size:13px">+${fmt(i,c)}</b>`:''}</div>`}).join('');
@@ -612,8 +614,8 @@ window.partySheet=function(p){
   openSheet(`<div style="display:flex;gap:12px;align-items:center;margin-bottom:10px"><div class="av" style="background:${avColor(p)};width:48px;height:48px">${esc(initial(p))}</div><div><h3>${esc(p)}</h3><small style="color:var(--mute)">${all.length} عملية في كل الفترات</small></div></div>
   <div class="sum">${cs}</div>
   <label class="f">نوع هذه الجهة</label>
-  <div class="seg" id="pRole"><button data-v="" class="${!ro?'on':''}">عادية</button><button data-v="salary" class="${ro==='salary'?'on':''}">مرسل الراتب</button></div>
-  <p class="hint" style="margin-top:-4px">مرسل الراتب: ما يصلك منه يُحسب راتبا، وكل دفعة منه تبدأ فترة راتب جديدة.</p>
+  <div class="seg" id="pRole"><button data-v="" class="${!ro?'on':''}">عادية</button><button data-v="salary" class="${ro==='salary'?'on':''}">مرسل الراتب</button><button data-v="fx" class="${ro==='fx'?'on':''}">صراف</button></div>
+  <p class="hint" style="margin-top:-4px">مرسل الراتب: ما يصلك منه يُحسب راتبا. الصراف: ما بينك وبينه تصريف. لاختيار عمليات محددة استخدم "اختيار العمليات" في الصفحة الأولى.</p>
   <div id="pCatBox" style="${ro?'display:none':''}">${all.some(t=>t.dir==='out')?`<label class="f">بند صادراتها (الحالية والقادمة)</label><div style="display:flex;gap:8px"><select id="pCat" onchange="newCatOpt(this)">${S.cats.filter(c=>c!==FX_CAT).map(c=>`<option ${c===cur?'selected':''}>${esc(c)}</option>`).join('')}<option value="__new">+ بند جديد باسم خاص...</option></select><button class="btn" id="pCatSave" style="flex:none">تطبيق</button></div>`:''}</div>
   <h3 style="margin-top:16px;font-size:14px">عملياتها في ${pLabel()} (${inPer.length})</h3>
   <div>${inPer.length?inPer.slice(0,100).map(t=>txRow(t).replace(/<small><span class="tag"[^>]*>[^<]*<\/span>/,'<small>'+t.date+' ')).join(''):'<div class="empty" style="padding:14px">لا عمليات في هذه الفترة</div>'}</div>`);
@@ -635,6 +637,7 @@ window.editTx=function(id){
   const t=id?S.tx.find(x=>x.id===id):{id:null,date:new Date().toISOString().slice(0,10),dir:'out',amt:'',cur:anaCur(),party:'',note:'',cat:UNC};
   if(!t)return;
   openSheet(`<h3>${id?'تفاصيل العملية':'عملية جديدة'}</h3>${t.opId?`<p class="hint">رقم العملية ${esc(t.opId)}${t.time?' · الساعة '+esc(t.time):''}${t.acc?' · حساب ****'+esc(t.acc):''}</p>`:''}
+  <label class="f">نوع العملية</label><div class="seg" id="eKind"><button data-v="">عادية</button><button data-v="salary">راتب</button><button data-v="fx">تصريف</button></div>
   <div class="seg" id="eDir"><button data-v="out" class="${t.dir==='out'?'on':''}">صادر</button><button data-v="in" class="${t.dir==='in'?'on':''}">وارد</button></div>
   <div class="g2"><div><label class="f">المبلغ</label><input id="eAmt" inputmode="decimal" value="${t.amt}"></div><div><label class="f">العملة</label><select id="eCur"><option value="USD" ${t.cur==='USD'?'selected':''}>دولار</option><option value="SYP" ${t.cur==='SYP'?'selected':''}>ليرة</option></select></div></div>
   <label class="f">الجهة</label><input id="eParty" value="${esc(t.party)}">
@@ -643,14 +646,18 @@ window.editTx=function(id){
   ${id&&t.party?`<label class="opt on" style="margin-top:12px"><input type="checkbox" id="eAll" checked><div><b>طبّق البند على كل عمليات "${esc(t.party)}"</b><small>${S.tx.filter(x=>normText(x.party||'')===normText(t.party)).length} عملية في كل السجل، والعمليات القادمة أيضا.</small></div></label>`:''}
   <label class="opt ${t.ex?'on':''}" style="margin-top:12px"><input type="checkbox" id="eEx" ${t.ex?'checked':''}><div><b>استثناء من الحساب</b><small>لا تُحسب صادرا ولا واردا، وتبقى ظاهرة في السجل.</small></div></label>
   <div class="acts">${id?'<button class="btn dng" id="eDel">حذف</button>':''}<button class="btn sec" onclick="closeSheet()">إلغاء</button><button class="btn" id="eSave">حفظ</button></div>`);
-  let dir=t.dir;
+  let dir=t.dir,kind=t.id?(isSal(t)?'salary':isFx(t)?'fx':''):'';
+  $$('#eKind button').forEach(b=>{b.classList.toggle('on',b.dataset.v===kind);b.onclick=()=>{kind=b.dataset.v;$$('#eKind button').forEach(x=>x.classList.toggle('on',x===b))}});
   $$('#eDir button').forEach(b=>b.onclick=()=>{dir=b.dataset.v;$$('#eDir button').forEach(x=>x.classList.toggle('on',x===b));if(!id)$('#eCat').value=dir==='in'?IN_CAT:catFor($('#eParty').value,'','out')});
   $('#eSave').onclick=()=>{
     const amt=parseNum($('#eAmt').value),date=$('#eDate').value;
     if(!amt||amt<=0)return toast('أدخل مبلغا صحيحا');if(!date)return toast('أدخل التاريخ');
     const o={ex:$('#eEx').checked,dir,amt:Math.abs(amt),cur:$('#eCur').value,party:$('#eParty').value.trim(),cat:$('#eCat').value,date,note:$('#eNote').value.trim()};
-    const oldCat=id?t.cat:null;
-    if(id)Object.assign(t,o);else S.tx.push(Object.assign({id:uid(),src:'يدوي',hash:'m:'+uid()},o));
+    if(kind==='salary'&&dir!=='in')return toast('الراتب يكون عملية واردة');
+    const oldCat=id?t.cat:null,tt=id?t:Object.assign({id:uid(),src:'يدوي',hash:'m:'+uid()},o);
+    if(id)Object.assign(t,o);else S.tx.push(tt);
+    const oldKind=id?(t.k==='salary'||t.k==='fx'?t.k:''):'',wasK=isSal(tt)?'salary':isFx(tt)?'fx':'';
+    if(kind!==wasK){setKind(tt,kind||'none');o.cat=tt.cat;if(!kind&&$('#eCat').value!==FX_CAT&&$('#eCat').value!==SAL_CAT)tt.cat=$('#eCat').value}
     if(id&&o.party&&$('#eAll')&&$('#eAll').checked&&o.cat!==oldCat&&o.cat!==FX_CAT){
       const key=normText(o.party);let n=0;
       if(o.cat===SAL_CAT)n=setRole(o.party,'salary');
@@ -882,9 +889,9 @@ const TOOLS=[
  {name:'record_exchange',write:1,d:'تسجيل تصريف ليرة إلى دولار: المبلغ بالليرة وسعر التصريف (ليرة للدولار). لا يتجاوز رصيد الليرة. (يطلب تأكيد المستخدم)',p:{amount_syp:{type:'number'},rate:{type:'number'},date:{type:'string'},note:{type:'string'}},req:['amount_syp','rate','date']},
  {name:'calc',write:0,d:'آلة حاسبة دقيقة لتعبير رياضي بالأرقام والعمليات + - * / ( ) %',p:{expression:{type:'string'}},req:['expression']},
  {name:'set_party_category',write:1,d:'تغيير بند كل عمليات اسم معين (يطلب تأكيد المستخدم)',p:{party:{type:'string'},category:{type:'string'}},req:['party','category']},
- {name:'set_party_role',write:1,d:'جعل اسم مرسل راتب (salary) أو عاديا (none) (يطلب تأكيد المستخدم)',p:{party:{type:'string'},role:{type:'string',enum:['salary','none']}},req:['party','role']},
+ {name:'set_party_role',write:1,d:'جعل اسم مرسل راتب (salary) أو صرافا (fx) أو عاديا (none) (يطلب تأكيد المستخدم)',p:{party:{type:'string'},role:{type:'string',enum:['salary','fx','none']}},req:['party','role']},
  {name:'set_excluded',write:1,d:'استثناء عمليات من الحساب أو إعادتها، بمعرفاتها id (يطلب تأكيد المستخدم)',p:{ids:{type:'array',items:{type:'string'}},excluded:{type:'boolean'}},req:['ids','excluded']},
- {name:'update_transactions',write:1,d:'تعديل عمليات بمعرفاتها: البند أو الاسم أو الملاحظة أو المبلغ أو التاريخ YYYY-MM-DD أو العملة أو النوع (صرف/وارد). (يطلب تأكيد المستخدم)',p:{ids:{type:'array',items:{type:'string'}},changes:{type:'object',properties:{category:{type:'string'},party:{type:'string'},note:{type:'string'},amount:{type:'number'},date:{type:'string'},currency:{type:'string',enum:['USD','SYP']},type:{type:'string',enum:['صرف','وارد']}}}},req:['ids','changes']},
+ {name:'update_transactions',write:1,d:'تعديل عمليات بمعرفاتها: البند أو الاسم أو الملاحظة أو المبلغ أو التاريخ YYYY-MM-DD أو العملة أو النوع (صرف/وارد). (يطلب تأكيد المستخدم)',p:{ids:{type:'array',items:{type:'string'}},changes:{type:'object',properties:{category:{type:'string'},party:{type:'string'},note:{type:'string'},amount:{type:'number'},date:{type:'string'},currency:{type:'string',enum:['USD','SYP']},type:{type:'string',enum:['صرف','وارد']},kind:{type:'string',enum:['راتب','تصريف','عادية']}}}},req:['ids','changes']},
  {name:'delete_transactions',write:1,d:'حذف عمليات بمعرفاتها: تنتقل إلى سلة المحذوفات ويمكن استرجاعها. (يطلب تأكيد المستخدم)',p:{ids:{type:'array',items:{type:'string'}}},req:['ids']},
  {name:'add_transaction',write:1,d:'إضافة عملية يدوية. (يطلب تأكيد المستخدم)',p:{date:{type:'string'},type:{type:'string',enum:['صرف','وارد']},amount:{type:'number'},currency:{type:'string',enum:['USD','SYP']},party:{type:'string'},category:{type:'string'},note:{type:'string'}},req:['date','type','amount','currency']},
  {name:'manage_category',write:1,d:'إدارة البنود: add إضافة، rename إعادة تسمية (مع نقل العمليات)، delete حذف (عملياته تصبح غير مصنف). (يطلب تأكيد المستخدم)',p:{action:{type:'string',enum:['add','rename','delete']},name:{type:'string'},new_name:{type:'string'}},req:['action','name']},
@@ -918,9 +925,9 @@ async function runTool(name,a,ui){
   case 'set_party_category':{const p=findParty(a.party);if(!p)throw new Error('الاسم غير موجود');if(!S.cats.includes(a.category)&&![IN_CAT,SAL_CAT].includes(a.category))throw new Error('البند غير موجود. البنود: '+S.cats.join('، '));
     const n=S.tx.filter(t=>normText(t.party||'')===p&&t.dir==='out').length;
     if(!await ui.confirm(`تغيير بند "${p}" إلى "${a.category}" في ${n} عملية`))return{done:false,reason:'رفض المستخدم'};
-    if(a.category===FX_CAT)throw new Error('التصريف لا يُربط باسم. استخدم record_exchange أو عدّل العملية نفسها بـ update_transactions');if(a.category===SAL_CAT)setRole(p,'salary');else{if(S.roles[p])setRole(p,'');S.learn[p]=a.category;S.tx.forEach(t=>{if(normText(t.party||'')===p&&t.dir==='out'&&!isFx(t))t.cat=a.category})}
+    if(a.category===FX_CAT)setRole(p,'fx');else if(a.category===SAL_CAT)setRole(p,'salary');else{if(S.roles[p])setRole(p,'');S.learn[p]=a.category;S.tx.forEach(t=>{if(normText(t.party||'')===p&&t.dir==='out'&&!isFx(t))t.cat=a.category})}
     save();render();return{done:true,changed:n}}
-  case 'set_party_role':{const p=findParty(a.party);if(!p)throw new Error('الاسم غير موجود');const lbl={salary:'مرسل راتب',none:'جهة عادية'}[a.role];if(!lbl)throw new Error('role غير صالح');
+  case 'set_party_role':{const p=findParty(a.party);if(!p)throw new Error('الاسم غير موجود');const lbl={salary:'مرسل راتب',fx:'صراف',none:'جهة عادية'}[a.role];if(!lbl)throw new Error('role غير صالح');
     if(!await ui.confirm(`جعل "${p}" ${lbl}`))return{done:false,reason:'رفض المستخدم'};const n=setRole(p,a.role==='none'?'':a.role);save();render();return{done:true,changed:n}}
   case 'set_excluded':{const ids=new Set((a.ids||[]).map(String)),l=S.tx.filter(t=>ids.has(t.id));if(!l.length)throw new Error('لا توجد عمليات بهذه المعرفات');
     if(!await ui.confirm(`${a.excluded?'استثناء':'إعادة'} ${l.length} عملية${l.length<=3?': '+l.map(t=>t.party+' '+fmtT(t.amt,t.cur)).join('، '):''}`))return{done:false,reason:'رفض المستخدم'};
@@ -931,11 +938,12 @@ async function runTool(name,a,ui){
     if(ch.amount!=null){if(!(+ch.amount>0))throw new Error('مبلغ غير صالح');o.amt=+ch.amount}
     if(ch.date!=null){if(!/^\d{4}-\d{2}-\d{2}$/.test(ch.date))throw new Error('تاريخ غير صالح');o.date=ch.date}
     if(ch.currency!=null){if(!['USD','SYP'].includes(ch.currency))throw new Error('عملة غير صالحة');o.cur=ch.currency}
+    let kk=null;if(ch.kind!=null){kk={راتب:'salary',تصريف:'fx',عادية:'none'}[ch.kind];if(!kk)throw new Error('نوع غير صالح')}
     if(ch.type!=null){o.dir=ch.type==='وارد'?'in':ch.type==='صرف'?'out':null;if(!o.dir)throw new Error('نوع غير صالح')}
-    if(!Object.keys(o).length)throw new Error('لا تغييرات');
-    const desc=Object.entries(o).map(([k,v])=>({cat:'البند',party:'الاسم',note:'الملاحظة',amt:'المبلغ',date:'التاريخ',cur:'العملة',dir:'النوع'}[k]+': '+(k==='dir'?(v==='in'?'وارد':'صرف'):v))).join('، ');
+    if(!Object.keys(o).length&&!kk)throw new Error('لا تغييرات');
+    const desc=(kk?'النوع: '+ch.kind+(Object.keys(o).length?'، ':''):'')+Object.entries(o).map(([k,v])=>({cat:'البند',party:'الاسم',note:'الملاحظة',amt:'المبلغ',date:'التاريخ',cur:'العملة',dir:'النوع'}[k]+': '+(k==='dir'?(v==='in'?'وارد':'صرف'):v))).join('، ');
     if(!await ui.confirm(`تعديل ${l.length} عملية${l.length<=3?' ('+l.map(t=>t.party+' '+fmtT(t.amt,t.cur)).join('، ')+')':''} ← ${desc}`))return{done:false,reason:'رفض المستخدم'};
-    l.forEach(t=>Object.assign(t,o));save();render();return{done:true,changed:l.length}}
+    l.forEach(t=>{Object.assign(t,o);if(kk&&!(kk==='salary'&&t.dir!=='in'))setKind(t,kk)});save();render();return{done:true,changed:l.length}}
   case 'delete_transactions':{const ids=(a.ids||[]).map(String),l=S.tx.filter(t=>ids.includes(t.id));if(!l.length)throw new Error('لا توجد عمليات بهذه المعرفات');
     if(!await ui.confirm(`حذف ${l.length} عملية (إلى سلة المحذوفات)${l.length<=3?': '+l.map(t=>t.date+' '+t.party+' '+fmtT(t.amt,t.cur)).join('، '):''}`))return{done:false,reason:'رفض المستخدم'};
     const n=delTx(l.map(t=>t.id));render();return{done:true,deleted:n}}
@@ -965,7 +973,7 @@ function sysPrompt(){
 اكتب بالعربية، باختصار ووضوح، بلا إيموجي. استخدم الأدوات لكل رقم ولا تخمّن أي مبلغ، واستخدم calc لأي حساب.
 الفترة المعروضة الآن: ${pLabel()} (استخدم period=current لها). فترة الراتب تبدأ بكل دفعة راتب وتنتهي قبل الدفعة التالية.
 السجل من ${ds[0]||'-'} إلى ${ds[ds.length-1]||'-'}، ${S.tx.length} عملية. البنود: ${S.cats.join('، ')}.
-قواعد الحساب: الدولار والليرة منفصلان دائما ولا تجمعهما. التصريف (عمليات بند "تصريف عملة") لا يُحسب واردا ولا صرفا لكنه ينقل الرصيد بين العملتين. لا يوجد صراف باسم؛ لتسجيل تصريف استخدم record_exchange. الراتب وارد من "مرسل الراتب". المستثناة لا تدخل في الوارد والصرف.
+قواعد الحساب: الدولار والليرة منفصلان دائما ولا تجمعهما. التصريف لا يُحسب واردا ولا صرفا لكنه ينقل الرصيد بين العملتين. الراتب والتصريف يُحددان بالاسم (set_party_role) أو لعمليات محددة (update_transactions مع kind). الراتب وارد من "مرسل الراتب". المستثناة لا تدخل في الوارد والصرف.
 ابدأ كل رد بوسم واحد يعبّر عن وضع المستخدم المالي فيما تجيب عنه: [سعيد] أو [حزين] أو [عادي].
 لديك صلاحيات واسعة داخل التطبيق: تعديل أي عملية (البند، الاسم، الملاحظة، المبلغ، التاريخ، العملة، النوع)، وحذف العمليات، وإضافة عمليات، وإدارة البنود، وضبط الرصيد وسعر الصرف، والاستثناء، وتحديد الراتب والصراف. ابحث أولا بـ query_transactions لتعرف المعرفات، ثم نفّذ. التطبيق يطلب تأكيد المستخدم قبل كل تغيير. المستثناة والمحذوفة لا تدخل في الرصيد. عند النصيحة كن عمليا ومحددا بالأرقام.`;
 }
@@ -1106,7 +1114,7 @@ function sypAvail(d){const k=d+' 23:59:00',l=recs().filter(t=>t.cur==='SYP').sor
   if(!started)min=bal;return Math.max(0,R2(min))}
 // الدولار المقابل: من نفس الجهة التي استلمت الليرة خلال يوم، أو بمبلغ مطابق للناتج تقريبا (0.5%)
 function fxPair(mo,g,d){if(mo){const k=normText(mo.party);const x=S.tx.find(t=>t.cur==='USD'&&t.dir==='in'&&!t.ex&&normText(t.party)===k&&Math.abs((new Date(tkey(t).replace(' ','T'))-new Date(tkey(mo).replace(' ','T')))/864e5)<=1);if(x)return x}return g?fxMatches('USD','in',g,d,0.005)[0]||null:null}
-function lastSalary(){const l=S.tx.filter(t=>t.dir==='in'&&!t.ex&&t.cur==='SYP'&&roleOf(t.party)==='salary').sort((a,b)=>tkey(b).localeCompare(tkey(a)));return l[0]||null}
+function lastSalary(){const l=S.tx.filter(t=>t.cur==='SYP'&&isSal(t)).sort((a,b)=>tkey(b).localeCompare(tkey(a)));return l[0]||null}
 window.fxSheet=function(){
   const ls=lastSalary(),d0=now.toISOString().slice(0,10);
   openSheet(`<h3>تصريف الراتب إلى دولار</h3><p class="hint">اكتب كم ليرة صرّفت وسعر التصريف. تنقص الليرة بقدرها ويزيد الدولار، ولا يُحسب صرفا ولا واردا.</p>
@@ -1130,6 +1138,34 @@ window.fxSheet=function(){
     const g=found.i?found.i.amt:R2(p/r),res=doExchange({from:'SYP',to:'USD',paid:p,got:g,date:d,note:$('#xNote').value.trim(),useOut:found.o&&found.o.id,useIn:found.i&&found.i.id});
     closeSheet();toast(`سُجّل التصريف: −${fmtT(p,'SYP')} و +${fmtT(g,'USD')}${res.includes('marked')?' (من عمليات السجل)':''}`)};
 };
+// ---------- الرواتب والصراف: بالاسم (كل العمليات) أو باختيار عمليات محددة ----------
+// t.k: 'salary' | 'fx' اختيار يدوي، 'none' استبعاد يدوي، '' يتبع نوع الاسم
+function setKind(t,k){t.k=k||'';if(k==='fx')t.cat=FX_CAT;else if(k==='salary')t.cat=SAL_CAT;else{const c=catFor(t.party,t.note,t.dir);t.cat=k==='none'&&(c===FX_CAT||c===SAL_CAT)?(t.dir==='in'?IN_CAT:(S.learn[normText(t.party)]||UNC)):c}}
+const KIND_LBL={salary:'راتب',fx:'تصريف'};
+function kindCands(kind,all){const ps=Object.keys(S.roles).filter(k=>S.roles[k]===kind);let l=S.tx.filter(t=>!t.ex&&(kind!=='salary'||t.dir==='in'));
+  if(!all&&ps.length)l=l.filter(t=>ps.includes(normText(t.party||''))||(kind==='salary'?isSal(t):isFx(t)));else if(!all)l=l.filter(t=>kind==='salary'?isSal(t):isFx(t));
+  return l.sort((a,b)=>tkey(b).localeCompare(tkey(a)))}
+window.opsPicker=function(kind,all){
+  const l=kindCands(kind,all),is=kind==='salary'?isSal:isFx,ps=Object.keys(S.roles).filter(k=>S.roles[k]===kind);
+  openSheet(`<h3>اختيار عمليات ${KIND_LBL[kind]==='راتب'?'الراتب':'التصريف'}</h3><p class="hint">${ps.length?'عمليات '+esc(ps.join('، '))+'. ':''}علّم العمليات التي هي ${KIND_LBL[kind]}، وألغِ العلامة عن غيرها.${all?'':' تريد عملية من اسم آخر؟ اضغط "كل العمليات".'}</p>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><button class="chip" id="kAll">تحديد الكل</button><button class="chip" id="kNone">إلغاء الكل</button>${all?'':`<button class="chip" onclick="opsPicker('${kind}',1)">كل العمليات</button>`}</div>
+  <input id="kQ" placeholder="بحث بالاسم أو المبلغ" style="margin-bottom:8px">
+  <div id="kL">${l.length?l.slice(0,400).map(t=>`<label class="opt ${is(t)?'on':''}" data-s="${esc(normText(t.party+' '+t.amt+' '+t.date))}"><input type="checkbox" value="${t.id}" ${is(t)?'checked':''}><div><b>${esc(t.party||'-')} <span class="${t.dir==='out'?'out':'in'} n">${t.dir==='out'?'−':'+'}${fmtT(t.amt,t.cur)}</span></b><small>${t.date} ${t.time?t.time.slice(0,5):''}${t.note?' · '+esc(t.note):''}</small></div></label>`).join(''):'<div class="empty">لا عمليات. حدد الاسم أولا أو اضغط "كل العمليات".</div>'}</div>
+  <div class="acts" style="position:sticky;bottom:0;background:#fff;padding-top:8px"><button class="btn sec" onclick="closeSheet()">إلغاء</button><button class="btn" id="kSave">حفظ</button></div>`);
+  const boxes=()=>$$('#kL input');boxes().forEach(c=>c.onchange=()=>c.closest('.opt').classList.toggle('on',c.checked));
+  $('#kAll').onclick=()=>boxes().forEach(c=>{if(c.closest('.opt').style.display!=='none'){c.checked=true;c.onchange()}});$('#kNone').onclick=()=>boxes().forEach(c=>{if(c.closest('.opt').style.display!=='none'){c.checked=false;c.onchange()}});
+  $('#kQ').oninput=e=>{const q=normText(e.target.value);$$('#kL .opt').forEach(o=>o.style.display=!q||o.dataset.s.includes(q)?'':'none')};
+  $('#kSave').onclick=()=>{let n=0;boxes().forEach(c=>{const t=S.tx.find(x=>x.id===c.value);if(!t)return;if(c.checked&&!is(t)){setKind(t,kind);n++}else if(!c.checked&&is(t)){setKind(t,'none');n++}});save();closeSheet();render();toast(`حُدّثت ${n} عملية`)};
+};
+window.kindSel=function(){if(!SEL||!SEL.size)return toast('حدد عمليات أولا');openSheet(`<h3>نوع ${SEL.size} عملية</h3><p class="hint">الراتب للوارد فقط. التصريف لا يُحسب صرفا ولا واردا، والرصيد الإجمالي يبقى مطابقا لشام كاش.</p><div class="g2" style="grid-template-columns:1fr 1fr 1fr"><button class="btn" onclick="applyKind('salary')">راتب</button><button class="btn" onclick="applyKind('fx')">تصريف</button><button class="btn sec" onclick="applyKind('none')">عادية</button></div>`)};
+window.applyKind=function(k){let n=0;S.tx.forEach(t=>{if(SEL.has(t.id)){if(k==='salary'&&t.dir!=='in')return;setKind(t,k);n++}});save();closeSheet();SEL.clear();updSel();render();toast(`صارت ${n} عملية: ${k==='none'?'عادية':KIND_LBL[k]}`)};
+function kindCard(){
+  const row=(kind,lbl)=>{const ps=Object.keys(S.roles).filter(k=>S.roles[k]===kind),is=kind==='salary'?isSal:isFx,all=S.tx.filter(t=>!t.ex&&is(t)).length,inp=periodTx().filter(t=>!t.ex&&is(t)).length;
+    return `<div class="kr"><div class="kh"><b>${lbl}</b><span>${all} عملية${all?` · ${inp} في هذه الفترة`:''}</span></div>
+    <div class="cchips">${ps.map(k=>`<span class="cchip">${esc(k)}<button onclick="setRole(${esc(JSON.stringify(k))},'');save();render()" aria-label="إزالة">×</button></span>`).join('')||'<span class="hint" style="margin:0">لم يُحدد اسم</span>'}</div>
+    <div class="g2" style="margin-top:8px"><button class="btn sec" onclick="rolePicker('${kind}')">اختيار الأسماء</button><button class="btn sec" onclick="opsPicker('${kind}')">اختيار العمليات</button></div></div>`};
+  return `<div class="card"><h3>الرواتب والصراف</h3><p class="hint">اختر اسم مرسل الراتب أو الصراف فتُحسب كل عملياته، ثم من "اختيار العمليات" حدد عملية واحدة أو بعضها أو الكل. ويمكنك تعليم أي عملية بنفسك.</p>${row('salary','الراتب')}${row('fx','الصراف والتصريف')}</div>`;
+}
 // ---------- التحديث من GitHub ----------
 // build.js يكتبه GitHub Actions عند البناء: المستودع ورقم الإصدار
 let UPD=null;
@@ -1175,9 +1211,10 @@ window.rolePicker=function(ro){
 function renderSet(){
   $('#p-set').innerHTML=`
   <div class="card"><h3>المساعد المالي (ذكاء اصطناعي)</h3><p class="hint">${aiCfg()?'مربوط عبر '+esc(PROVIDERS[aiCfg().p].name)+'. يظهر "سامي" في أعلى اللوحة.':'اربط مفتاح API من Claude أو OpenAI أو Gemini أو DeepSeek أو OpenRouter أو Groq (Gemini وOpenRouter وGroq فيها استخدام مجاني)، فيظهر مساعد يحسب وينصح وينفذ أوامرك. بدون ربط لا يظهر ولا يتصل التطبيق بالإنترنت.'}</p><button class="btn ${aiCfg()?'sec':''} blk" onclick="aiSheet()">${aiCfg()?'إعدادات المساعد':'ربط المساعد'}</button></div>
-  <div class="card"><h3>مرسل الراتب</h3><p class="hint">حدد من يرسل لك الراتب. ما يصلك منه يُحسب راتبا، ومنه تُحسب فترات "راتب إلى راتب". التصريف تسجّله بزر "تصريف" في اللوحة.</p>
+  <div class="card"><h3>استيراد بيانات جديدة من شام كاش</h3><p class="hint">اختر تقرير Excel أو PDF من شام كاش. تُضاف العمليات الجديدة فقط، والموجودة سابقا تُعرف برقم العملية ولا تتكرر.</p><div class="g2"><button class="btn" onclick="$('#fileIn').click()">استيراد Excel أو PDF</button><button class="btn sec" onclick="go('imp')">صفحة الاستيراد</button></div></div>
+  <div class="card"><h3>الرواتب والصراف</h3><p class="hint">حدد مرسل الراتب والصراف بالاسم. لاختيار عمليات محددة استخدم بطاقة "الرواتب والصراف" في الصفحة الأولى.</p>
     <label class="f" style="margin-top:0">مرسل الراتب</label>${roleChips('salary')}<button class="btn sec blk" onclick="rolePicker('salary')">اختيار من الأسماء</button>
-</div>
+    <label class="f">الصراف</label>${roleChips('fx')}<button class="btn sec blk" onclick="rolePicker('fx')">اختيار من الأسماء</button></div>
   <div class="card"><h3>الرصيد</h3><p class="hint">الرصيد الحالي حسب السجل: <b>${fmt(Math.round((opening('USD')+netAll('USD'))*100)/100,'USD')}</b> و<b>${fmt(opening('SYP')+netAll('SYP'),'SYP')}</b>. إذا لم يطابق ما في شام كاش، أدخل الرصيد الحقيقي.</p><button class="btn sec blk" onclick="balSheet()">إدخال رصيدي الحالي</button></div>
   <div class="card"><h3>سعر الصرف</h3><p class="hint">${rate()?'1$ = '+num(rate(),'SYP')+' ل.س. ':'غير محدد. '}يُستخدم فقط في عمود "بالدولار" عند التصدير.</p><button class="btn sec blk" onclick="rateSheet()">تعديل السعر</button></div>
   <div class="card"><h3>البنود</h3><p class="hint">أسرع طريقة للتصنيف: التفاصيل ثم الجهات، واضغط الجهة واختر بندها.</p>
