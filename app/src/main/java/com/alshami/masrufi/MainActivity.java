@@ -239,6 +239,18 @@ public class MainActivity extends Activity {
             }).start();
         }
 
+        // رقم الإصدار يضعه GitHub Actions عند البناء (رقم التشغيل)، ويُقارن بآخر إصدار منشور
+        @SuppressWarnings("deprecation")
+        @JavascriptInterface
+        public String appVersion() {
+            try {
+                android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+                return json("code", String.valueOf(pi.versionCode), "name", pi.versionName);
+            } catch (Exception e) {
+                return null;
+            }
+        }
+
         @JavascriptInterface
         public void print(String title) {
             runOnUiThread(() -> {
