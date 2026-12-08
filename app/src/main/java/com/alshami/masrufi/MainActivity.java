@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
-                if ("file".equals(u.getScheme())) return false;
+                if ("file".equals(u.getScheme())) return !String.valueOf(u.getPath()).startsWith("/android_asset/");
                 try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (ActivityNotFoundException ignored) { }
                 return true;
             }
@@ -168,6 +168,8 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String saveFile(String name, String mime, String b64) {
+            name = name.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_");
+            if (name.isEmpty() || name.startsWith(".")) name = "masrufi_" + name;
             byte[] data = Base64.decode(b64, Base64.DEFAULT);
             try {
                 if (Build.VERSION.SDK_INT >= 29) {
