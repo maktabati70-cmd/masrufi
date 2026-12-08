@@ -211,6 +211,15 @@ label.f{display:block;font-size:13px;color:var(--mute);margin:10px 0 5px}
 .ins:last-child{border-bottom:0}.ins i{font-style:normal;width:26px;height:26px;border-radius:9px;background:var(--pri2);color:var(--pri);display:flex;align-items:center;justify-content:center;flex:none;font-weight:800}
 .ins span{flex:1}.ins button{border:0;background:var(--pri2);color:var(--pri);border-radius:10px;padding:6px 10px;font-size:12.5px;font-weight:700;flex:none}
 .g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}.g3 .btn{padding:10px 6px;font-size:13.5px}
+html{scroll-behavior:smooth}
+.btn,.chip,.tab,.seg button,nav.bn button,.kc,.row,.lr{transition:transform .12s ease,background-color .2s ease,opacity .2s}
+.btn:active,.chip:active,.tab:active,.seg button:active,.kc:active,.row:active,.lr:active{transform:scale(.97)}
+.card.fold>h3{cursor:pointer;justify-content:space-between;user-select:none}
+.card.fold>h3:after{content:'›';font-size:22px;color:var(--mute);transform:rotate(-90deg);transition:transform .2s ease;line-height:1}
+.card.fold.cl>h3:after{transform:rotate(90deg)}
+.card.fold.cl{padding-bottom:14px}.card.fold.cl>:not(h3){display:none}
+.card.fold>:not(h3){animation:f .22s ease}
+.card{box-shadow:0 2px 10px -6px rgba(14,60,48,.25)}
 #printArea{display:none}
 @media print{
   body{background:#fff;padding:0}
@@ -276,7 +285,7 @@ label.f{display:block;font-size:13px;color:var(--mute);margin:10px 0 5px}
 
 <script>
 'use strict';
-const VERSION='2.0.0',DEV_WA='https://wa.me/963968744241';
+const VERSION='2.2.0',DEV_WA='https://wa.me/963968744241';
 const MONTHS=['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'];
 const MSHORT=['ك2','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','ت1','ت2','ك1'];
 const PALETTE=['#0e7a63','#2f6fd6','#d9480f','#b7791f','#7c4dcc','#0e9384','#c2417a','#5f7a2b','#a16207','#6a7a74'];
@@ -296,7 +305,7 @@ function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2
 let S=load();
 function load(){
   let d=null;try{d=JSON.parse(localStorage.getItem(KEY))}catch(e){}d=d||{};
-  const s={trash:cleanTx(d.trash).slice(-5000),del:Array.isArray(d.del)?d.del.filter(x=>typeof x==='string').slice(-20000):[],tx:cleanTx(d.tx),cats:d.cats||DEF_CATS.slice(),learn:d.learn||{},roles:d.roles||{},maps:d.maps||{},set:Object.assign({rate:0,view:'sep',impCur:'SYP',ac:'USD'},d.set||{})};
+  const s={arch:cleanTx(d.arch),trash:cleanTx(d.trash).slice(-5000),del:Array.isArray(d.del)?d.del.filter(x=>typeof x==='string').slice(-20000):[],tx:cleanTx(d.tx),cats:d.cats||DEF_CATS.slice(),learn:d.learn||{},roles:d.roles||{},maps:d.maps||{},set:Object.assign({rate:0,view:'sep',impCur:'SYP',ac:'USD'},d.set||{})};
   Object.keys(s.roles).forEach(k=>{if(s.roles[k]!=='salary')delete s.roles[k]});
   if(!s.cats.includes(FX_CAT))s.cats.splice(s.cats.length-1,0,FX_CAT);if(!s.cats.includes(UNC))s.cats.push(UNC);s.set.view='sep';
   return s;
@@ -402,12 +411,23 @@ function groupBy(list,cur,key){const m={};list.forEach(t=>{const v=val(t,cur);if
 function topEntries(arr,k,colFn){const top=arr.slice(0,k).map(([name,o],i)=>({name,v:o.v,n:o.n,col:colFn(name,i)}));const rest=arr.slice(k);if(rest.length)top.push({name:'آخرون ('+rest.length+')',v:rest.reduce((s,x)=>s+x[1].v,0),n:rest.reduce((s,x)=>s+x[1].n,0),col:'#c3cdc9',rest:1});return top}
 function legendRows(ent,total,cur,click){return ent.map(e=>`<div class="lr" ${click&&!e.rest?`onclick="partySheet(${esc(JSON.stringify(e.name))})"`:''}><span class="dot" style="background:${e.col}"></span><div class="lt"><div>${esc(e.name)}</div><small>${e.n} عملية · ${Math.round(e.v/total*100)}%</small></div><b>${fmt(e.v,cur)}</b></div>`).join('')}
 // الرصيد قبل لحظة معينة (مفتاح تاريخ ووقت)
-function balBefore(c,key){let n=opening(c);for(const t of S.tx)if(t.cur===c&&!t.ex&&tkey(t)<key)n+=t.dir==='in'?t.amt:-t.amt;return Math.round(n*100)/100}
+// الرصيد يطابق شام كاش بالضبط: الرصيد السابق + كل عمليات السجل المستوردة، ولو استُثنيت أو حُذفت.
+// العمليات اليدوية وعمليات التصريف المضافة لا تدخل فيه، لأنها لا تغيّر حسابك في شام كاش
+const isRec=t=>!/^(m|x):/.test(t.hash||'');
+const recs=()=>S.tx.concat(S.trash,S.arch).filter(isRec);
+function balBefore(c,key){let n=opening(c);for(const t of recs())if(t.cur===c&&tkey(t)<key)n+=t.dir==='in'?t.amt:-t.amt;return Math.round(n*100)/100}
+// مجاميع شام كاش الخام لفترة (كما في تقرير شام كاش)
+function rawTot(c,p=P){let i=0,o=0;const [a,b]=range(p);for(const t of recs())if(t.cur===c){const k=tkey(t);if(k>=a&&k<b){if(t.dir==='in')i+=t.amt;else o+=t.amt}}return{i:R2(i),o:R2(o)}}
 const opening=c=>{const v=+((S.set.open||{})[c]);return Number.isFinite(v)?v:0};
-function netAll(c){let n=0;for(const t of S.tx)if(t.cur===c&&!t.ex)n+=t.dir==='in'?t.amt:-t.amt;return n}
+function netAll(c){let n=0;for(const t of recs())if(t.cur===c)n+=t.dir==='in'?t.amt:-t.amt;return n}
 // الرصيد = رصيد البداية + كل الوارد - كل الصادر. يشمل التصريف، ولا يشمل المستثناة
 function balTo(c,d,incl){let n=opening(c);for(const t of S.tx)if(t.cur===c&&!t.ex&&(incl?t.date<=d:t.date<d))n+=t.dir==='in'?t.amt:-t.amt;return Math.round(n*100)/100}
 function exNet(list,c){let n=0;list.forEach(t=>{if(t.ex&&t.cur===c)n+=t.dir==='in'?t.amt:-t.amt});return n}
+// بطاقات اللوحة تُطوى بالضغط على عنوانها، وتُحفظ حالتها
+const FOLD_OPEN=['الحركة اليومية','الحركة الشهرية','أين يذهب المال'];
+function foldCards(el){el.querySelectorAll(':scope > .card').forEach(c=>{const h=c.querySelector(':scope > h3');if(!h)return;const k=h.textContent.trim().replace(/\s+/g,' ').slice(0,30),st=(S.set.fold||{})[k];
+  c.classList.add('fold');if(st===undefined?!FOLD_OPEN.some(x=>k.startsWith(x)):st)c.classList.add('cl');
+  h.onclick=()=>{c.classList.toggle('cl');S.set.fold=Object.assign({},S.set.fold,{[k]:c.classList.contains('cl')});save()}})}
 function renderDash(){
   const el=$('#dashBody'),list=periodTx(),prev=S.tx.filter(t=>inP(t,pShift(P,-1)));
   if(!S.tx.length){el.innerHTML=`<div class="card empty"><b>ابدأ باستيراد سجل شام كاش</b>صدّر تقرير العمليات من شام كاش وشاركه مع التطبيق، فتظهر هنا مصاريفك ووارداتك ورصيدك.<br><br><button class="btn" onclick="go('imp')">استيراد سجل</button></div>`;return}
@@ -429,7 +449,8 @@ function renderDash(){
       ${fx.i?line('⇄',c==='USD'?'من التصريف':'من التصريف','+'+fmt(fx.i,c)):''}
       ${line('↑','صرفت','−'+fmt(a.o,c))}
       <div class="pl tot"><span class="hi">=</span><span class="plb">بقي من ${pl}</span><b style="font-size:${bigSz(left,c)}px">${fmt(left,c)}</b></div>
-      <div class="sub"><span>الرصيد: بداية ${pl} ${fmt(b0,c)}</span><span>النهاية ${fmt(b1,c)}</span></div></div>`}).join('');
+      <div class="sub"><span>الرصيد: بداية ${pl} ${fmt(b0,c)}</span><span>النهاية ${fmt(b1,c)}</span></div>
+      ${(()=>{const w=rawTot(c);return w.i||w.o?`<div class="sub"><span>حسب شام كاش: استلام ${fmt(w.i,c)}</span><span>إرسال ${fmt(w.o,c)}</span></div>`:''})()}</div>`}).join('');
   h+=`<div class="hero"><div class="lbl" style="margin-bottom:10px;position:relative;z-index:1;display:flex;justify-content:space-between"><b>${pLabel()}</b><span>${list.length} عملية</span></div><div class="cols">${panels}</div>
     ${Object.keys(S.roles).length?'':'<div class="rate"><span>حدد مرسل الراتب ليُحسب الراتب وفتراته.</span><button onclick="rolePicker(\'salary\')">حدد مرسل الراتب</button></div>'}</div>`;
   // ملاحظات ذكية
@@ -438,12 +459,13 @@ function renderDash(){
   // كيف تكوّن الرصيد
   const fr=(lbl,fn,cls='',sub='')=>`<tr class="${cls}"><td>${lbl}${sub?`<small>${sub}</small>`:''}</td>${['USD','SYP'].map(c=>`<td>${fn(c)}</td>`).join('')}</tr>`;
   const sg=(v,c)=>v?`<span class="${v<0?'out':'in'}">${v<0?'−':'+'}${fmt(Math.abs(v),c)}</span>`:'<span class="mute">—</span>';
-  h+=`<div class="card"><h3>كيف تكوّن الرصيد</h3><p class="hint">التصريف ينقل المال من الليرة إلى الدولار أو العكس، فلا يُحسب دخلا ولا مصروفا، لكنه يغيّر رصيد كل عملة.${exN?` العمليات المستثناة (${exN}) خارج الحساب كليا.`:''}</p><table class="flow"><thead><tr><th></th><th>دولار</th><th>ليرة</th></tr></thead><tbody>
+  h+=`<div class="card"><h3>كيف تكوّن الرصيد</h3><p class="hint">الرصيد يطابق حسابك في شام كاش: الرصيد السابق مع كل عمليات السجل. التصريف ينقل المال بين العملتين ولا يُحسب دخلا ولا مصروفا. ما تستثنيه أو تحذفه يخرج من "ورد" و"صرفت" فقط، ويظهر في سطر "تعديلاتك".</p><table class="flow"><thead><tr><th></th><th>دولار</th><th>ليرة</th></tr></thead><tbody>
     ${fr('رصيد البداية',c=>fmt(balBefore(c,ps),c),'tot')}
     ${fr('ورد',c=>sg(tot(list,c).i,c),'',' راتب وتحويلات')}
     ${fr('صرفت',c=>sg(-tot(list,c).o,c))}
     ${fr('تصريف داخل',c=>sg(fxTot(list,c).i,c))}
     ${fr('تصريف خارج',c=>sg(-fxTot(list,c).o,c))}
+    ${(()=>{const adj=c=>{const a=tot(list,c),f=fxTot(list,c);return R2(balBefore(c,pe)-balBefore(c,ps)-(a.i-a.o+f.i-f.o))};return adj('USD')||adj('SYP')?fr('تعديلاتك',c=>sg(adj(c),c),'',' مستثناة أو محذوفة أو مضافة يدويا'):''})()}
     ${fr('رصيد النهاية',c=>`<b>${fmt(balBefore(c,pe),c)}</b>`,'tot')}
   </tbody></table>${fxL.length?(()=>{const so=fxTot(list,'SYP'),ui=fxTot(list,'USD'),ar=so.o&&ui.i?so.o/ui.i:0;return ar?`<p class="hint" style="margin:10px 0 0">متوسط سعر تصريفك في ${pLabel()}: <b class="n">$1 = ${num(ar,'SYP')} ل.س</b> (${fxL.length} عملية)</p>`:''})():''}</div>`;
   const ACM=S.set.ac;
@@ -456,9 +478,7 @@ function renderDash(){
     h+=`<div class="kg">
       <div class="kc" onclick="FD='out';go('tx')"><span class="ki" style="background:#fde8e1;color:var(--out)">↑</span><div class="l">عمليات صرفت</div><div class="v">${outA.length}</div><div class="l">${inA.length} وارد</div></div>
       <div class="kc"><span class="ki" style="background:#e2f2ec;color:var(--pri)">≈</span><div class="l">متوسط الصرف اليومي</div><div class="v">${fmt(ta.o/days,AC)}</div><div class="l">على ${days} يوما</div></div>
-      <div class="kc"><span class="ki" style="background:#e8effb;color:var(--usd)">ø</span><div class="l">متوسط العملية</div><div class="v">${fmt(ta.o/(outA.length||1),AC)}</div><div class="l">لكل عملية صرف</div></div>
       <div class="kc" ${topDay?`onclick="showDay('${topDay[0]}')"`:''}><span class="ki" style="background:#fbf1de;color:var(--syp)">★</span><div class="l">أكثر يوم صرفا</div><div class="v">${topDay?fmt(topDay[1],AC):'—'}</div><div class="l">${topDay?dl(topDay[0]):''}</div></div>
-      <div class="kc"><span class="ki" style="background:#e3f4e6;color:var(--in)">✓</span><div class="l">أيام بلا صرف</div><div class="v">${freeDays}</div><div class="l">من ${days} يوما</div></div>
       <div class="kc" ${bigO[0]?`onclick="editTx('${bigO[0].id}')"`:''}><span class="ki" style="background:#efe8fb;color:#7c4dcc">▲</span><div class="l">أكبر عملية صرف</div><div class="v">${bigO[0]?fmt(bigO[0].amt,AC):'—'}</div><div class="l">${bigO[0]?esc(bigO[0].party.slice(0,20)):''}</div></div>
     </div>`;
     h+=`<div class="card chart"><h3>${P.m!=='y'?'الحركة اليومية':'الحركة الشهرية'}</h3><p class="hint">صادر ${fmt(ta.o,AC)} · وارد ${fmt(ta.i,AC)}. اضغط عمودا ${P.m!=='y'?'لعرض عمليات ذلك اليوم':'لفتح ذلك الشهر'}.</p><div class="legend"><span><i style="background:var(--out)"></i>صادر</span><span><i style="background:var(--in)"></i>وارد</span></div>${barsSvg(series(real,AC),AC)}</div>`;
@@ -479,7 +499,7 @@ function renderDash(){
   };
   h+=ACM==='BOTH'?`<div class="secH">الدولار</div>${ana('USD')}<div class="secH">الليرة السورية</div>${ana('SYP')}`:ana(ACM==='SYP'?'SYP':'USD');
   h+=`<div class="g2"><button class="btn sec" onclick="exportXlsx()">تصدير Excel</button><button class="btn sec" onclick="printPeriod()">طباعة / PDF</button></div>`;
-  el.innerHTML=h;
+  el.innerHTML=h;foldCards(el);
 }
 function series(list,cur){
   let n,lab,idx;
@@ -512,7 +532,7 @@ window.clearExtra=()=>{FW=null;FDAY=null;renderTx()};
 window.balSheet=function(mode){
   if(mode==='prev')return prevSheet();
   const cur=c=>Math.round((opening(c)+netAll(c))*100)/100,last=S.tx.map(t=>t.date).sort().pop()||'';
-  openSheet(`<h3>رصيدك الحالي</h3><p class="hint">اكتب الرصيد الظاهر الآن في تطبيق شام كاش (بعد آخر عملية في السجل: ${last}). يحسب التطبيق منه رصيد كل يوم وكل شهر للخلف. <a href="#" onclick="prevSheet();return false">أو أدخل الرصيد السابق</a></p>
+  openSheet(`<h3>رصيدك الحالي</h3><p class="hint">تقرير شام كاش لا يحتوي الرصيد، فاكتب الرصيد الظاهر الآن في تطبيق شام كاش (بعد آخر عملية في السجل: ${last}). يحسب التطبيق منه رصيد كل يوم وكل شهر للخلف. <a href="#" onclick="prevSheet();return false">أو أدخل الرصيد السابق</a></p>
   <div class="g2"><div><label class="f">دولار</label><input id="bU" inputmode="decimal" value="${cur('USD')}"></div><div><label class="f">ليرة</label><input id="bS" inputmode="decimal" value="${cur('SYP')}"></div></div>
   <p class="hint" style="margin-top:8px">بدون هذا يبدأ الحساب من صفر، فقد يظهر الرصيد سالبا لأن السجل لا يحتوي ما كان في حسابك قبل أول عملية.</p>
   <div class="acts"><button class="btn sec" onclick="closeSheet()">إلغاء</button><button class="btn" id="bSave">حفظ</button></div>`);
@@ -552,7 +572,7 @@ window.trashSheet=function(){
   ${l.slice(0,300).map(t=>`<div class="row"><div class="av" style="background:${avColor(t.party)}">${esc(initial(t.party))}</div><div class="nm"><div>${esc(t.party||(t.dir==='out'?'صادر':'وارد'))}</div><small>${t.date} · ${t.dir==='out'?'صادر':'وارد'} · حُذفت ${when(t.dt)}</small></div><div class="amt ${t.dir==='out'?'out':'in'}" style="font-size:13px">${fmt(t.amt,t.cur)}<br><button class="chip" style="margin-top:4px;padding:5px 10px" onclick="trRestore(['${t.id}'])">استرجاع</button></div></div>`).join('')}`:'<div class="empty">السلة فارغة.</div>'}`);
 };
 window.trRestore=ids=>{const n=restoreTx(ids||S.trash.map(t=>t.id));toast(`استُرجعت ${n} عملية`);render();S.trash.length?trashSheet():closeSheet()};
-window.trEmpty=()=>{if(!confirm(`حذف ${S.trash.length} عملية من السلة نهائيا؟ لا يمكن استرجاعها بعد ذلك.`))return;S.trash=[];save();closeSheet();render();toast('أُفرغت السلة')};
+window.trEmpty=()=>{if(!confirm(`حذف ${S.trash.length} عملية من السلة نهائيا؟ لا يمكن استرجاعها بعد ذلك.`))return;S.arch=S.arch.concat(S.trash.filter(isRec));S.trash=[];save();closeSheet();render();toast('أُفرغت السلة')};
 window.delSel=function(){if(!SEL||!SEL.size)return toast('حدد عمليات أولا');const n=delTx([...SEL]);toast(`حُذفت ${n} عملية. تجدها في سلة المحذوفات`);SEL.clear();updSel();render()};
 $('#selBtn').onclick=()=>SEL?endSel():startSel();
 
@@ -594,7 +614,7 @@ window.partySheet=function(p){
   <label class="f">نوع هذه الجهة</label>
   <div class="seg" id="pRole"><button data-v="" class="${!ro?'on':''}">عادية</button><button data-v="salary" class="${ro==='salary'?'on':''}">مرسل الراتب</button></div>
   <p class="hint" style="margin-top:-4px">مرسل الراتب: ما يصلك منه يُحسب راتبا، وكل دفعة منه تبدأ فترة راتب جديدة.</p>
-  <div id="pCatBox" style="${ro?'display:none':''}">${all.some(t=>t.dir==='out')?`<label class="f">بند صادراتها (الحالية والقادمة)</label><div style="display:flex;gap:8px"><select id="pCat">${S.cats.filter(c=>c!==FX_CAT).map(c=>`<option ${c===cur?'selected':''}>${esc(c)}</option>`).join('')}</select><button class="btn" id="pCatSave" style="flex:none">تطبيق</button></div>`:''}</div>
+  <div id="pCatBox" style="${ro?'display:none':''}">${all.some(t=>t.dir==='out')?`<label class="f">بند صادراتها (الحالية والقادمة)</label><div style="display:flex;gap:8px"><select id="pCat" onchange="newCatOpt(this)">${S.cats.filter(c=>c!==FX_CAT).map(c=>`<option ${c===cur?'selected':''}>${esc(c)}</option>`).join('')}<option value="__new">+ بند جديد باسم خاص...</option></select><button class="btn" id="pCatSave" style="flex:none">تطبيق</button></div>`:''}</div>
   <h3 style="margin-top:16px;font-size:14px">عملياتها في ${pLabel()} (${inPer.length})</h3>
   <div>${inPer.length?inPer.slice(0,100).map(t=>txRow(t).replace(/<small><span class="tag"[^>]*>[^<]*<\/span>/,'<small>'+t.date+' ')).join(''):'<div class="empty" style="padding:14px">لا عمليات في هذه الفترة</div>'}</div>`);
   $$('#pRole button').forEach(b=>b.onclick=()=>{const n=setRole(p,b.dataset.v);save();closeSheet();render();toast(b.dataset.v?`"${p}" أصبح ${ROLE_LBL[b.dataset.v]} (${n} عملية)`:'أصبحت جهة عادية')});
@@ -607,6 +627,10 @@ function closeSheet(){$('#sheetBg').classList.remove('on')}
 window.closeSheet=closeSheet;
 $('#sheetBg').onclick=e=>{if(e.target.id==='sheetBg')closeSheet()};
 $('#fab').onclick=()=>editTx(null);
+// اختيار "+ بند جديد" يطلب اسما ويضيفه إلى البنود ويختاره
+window.newCatOpt=function(sel){if(sel.value!=='__new')return;const v=(prompt('اسم البند الجديد:')||'').trim().slice(0,40);if(!v||v==='__new'){sel.selectedIndex=0;return}
+  if(!S.cats.includes(v)&&![IN_CAT,SAL_CAT].includes(v)){S.cats.splice(S.cats.length-1,0,v);save()}
+  if(![...sel.options].some(o=>o.value===v)){const o=document.createElement('option');o.textContent=v;o.value=v;sel.insertBefore(o,sel.lastElementChild)}sel.value=v;toast('أُضيف البند: '+v)};
 window.editTx=function(id){
   const t=id?S.tx.find(x=>x.id===id):{id:null,date:new Date().toISOString().slice(0,10),dir:'out',amt:'',cur:anaCur(),party:'',note:'',cat:UNC};
   if(!t)return;
@@ -614,7 +638,7 @@ window.editTx=function(id){
   <div class="seg" id="eDir"><button data-v="out" class="${t.dir==='out'?'on':''}">صادر</button><button data-v="in" class="${t.dir==='in'?'on':''}">وارد</button></div>
   <div class="g2"><div><label class="f">المبلغ</label><input id="eAmt" inputmode="decimal" value="${t.amt}"></div><div><label class="f">العملة</label><select id="eCur"><option value="USD" ${t.cur==='USD'?'selected':''}>دولار</option><option value="SYP" ${t.cur==='SYP'?'selected':''}>ليرة</option></select></div></div>
   <label class="f">الجهة</label><input id="eParty" value="${esc(t.party)}">
-  <div class="g2"><div><label class="f">البند</label><select id="eCat">${[...S.cats,IN_CAT,SAL_CAT].map(c=>`<option ${c===t.cat?'selected':''}>${esc(c)}</option>`).join('')}</select></div><div><label class="f">التاريخ</label><input id="eDate" type="date" value="${t.date}"></div></div>
+  <div class="g2"><div><label class="f">البند</label><select id="eCat" onchange="newCatOpt(this)">${[...S.cats,IN_CAT,SAL_CAT].map(c=>`<option ${c===t.cat?'selected':''}>${esc(c)}</option>`).join('')}<option value="__new">+ بند جديد باسم خاص...</option></select></div><div><label class="f">التاريخ</label><input id="eDate" type="date" value="${t.date}"></div></div>
   <label class="f">ملاحظة</label><input id="eNote" value="${esc(t.note)}">
   ${id&&t.party?`<label class="opt on" style="margin-top:12px"><input type="checkbox" id="eAll" checked><div><b>طبّق البند على كل عمليات "${esc(t.party)}"</b><small>${S.tx.filter(x=>normText(x.party||'')===normText(t.party)).length} عملية في كل السجل، والعمليات القادمة أيضا.</small></div></label>`:''}
   <label class="opt ${t.ex?'on':''}" style="margin-top:12px"><input type="checkbox" id="eEx" ${t.ex?'checked':''}><div><b>استثناء من الحساب</b><small>لا تُحسب صادرا ولا واردا، وتبقى ظاهرة في السجل.</small></div></label>
@@ -791,7 +815,7 @@ function drawPreview(){
     const add=recs.filter((r,i)=>!r.dup&&(!sel||sel.has(i))).map(r=>{const o={id:uid(),src:PV.name,hash:r.hash,date:r.date,dir:r.dir,amt:r.amt,cur:r.cur,party:r.party,note:r.note,cat:r.cat};['time','acc','opId'].forEach(k=>{if(r[k])o[k]=r[k]});return o});
     S.tx.push(...add);save();
     initPeriod();
-    PV=null;$('#prev').innerHTML='';toast('أُضيفت '+add.length+' عملية');go('dash');
+    PV=null;$('#prev').innerHTML='';toast('أُضيفت '+add.length+' عملية');go('dash');if(!S.set.open&&add.length)setTimeout(()=>balSheet(),400);
   };
 }
 window.checkShared=function(){
@@ -855,7 +879,7 @@ const TOOLS=[
  {name:'query_transactions',write:0,d:'بحث في العمليات مع مجاميعها. type: صرف|وارد|تصريف|مستثناة|الكل. sort: amount|date',p:{period:{type:'string'},type:{type:'string'},currency:{type:'string',enum:['USD','SYP','all']},party_contains:{type:'string'},category:{type:'string'},min_amount:{type:'number'},sort:{type:'string'},limit:{type:'number'}},req:['period']},
  {name:'group_totals',write:0,d:'مجاميع مجمعة حسب: party أو category أو month أو weekday، لنوع عمليات (صرف|وارد|تصريف) وعملة واحدة',p:{period:{type:'string'},by:{type:'string',enum:['party','category','month','weekday']},type:{type:'string'},currency:{type:'string',enum:['USD','SYP']}},req:['period','by','currency']},
  {name:'list_parties',write:0,d:'قائمة الأسماء (الجهات) ونوعها (راتب/صراف/عادية) وعدد عملياتها ومجاميعها. search اختياري',p:{search:{type:'string'}},req:[]},
- {name:'record_exchange',write:1,d:'تسجيل تصريف: دفع مبلغ بعملة واستلام مبلغ بالأخرى. إن وُجدت الدفعتان في السجل تُعلَّمان تصريفا، وإلا تُضافان. (يطلب تأكيد المستخدم)',p:{from:{type:'string',enum:['SYP','USD']},paid:{type:'number'},got:{type:'number'},date:{type:'string'},note:{type:'string'}},req:['from','paid','got','date']},
+ {name:'record_exchange',write:1,d:'تسجيل تصريف ليرة إلى دولار: المبلغ بالليرة وسعر التصريف (ليرة للدولار). لا يتجاوز رصيد الليرة. (يطلب تأكيد المستخدم)',p:{amount_syp:{type:'number'},rate:{type:'number'},date:{type:'string'},note:{type:'string'}},req:['amount_syp','rate','date']},
  {name:'calc',write:0,d:'آلة حاسبة دقيقة لتعبير رياضي بالأرقام والعمليات + - * / ( ) %',p:{expression:{type:'string'}},req:['expression']},
  {name:'set_party_category',write:1,d:'تغيير بند كل عمليات اسم معين (يطلب تأكيد المستخدم)',p:{party:{type:'string'},category:{type:'string'}},req:['party','category']},
  {name:'set_party_role',write:1,d:'جعل اسم مرسل راتب (salary) أو عاديا (none) (يطلب تأكيد المستخدم)',p:{party:{type:'string'},role:{type:'string',enum:['salary','none']}},req:['party','role']},
@@ -886,10 +910,11 @@ async function runTool(name,a,ui){
   case 'list_parties':{const m={};S.tx.forEach(t=>{const k=normText(t.party||'');if(!k)return;if(a.search&&!k.includes(normText(a.search)))return;const o=m[k]=m[k]||{name:t.party,role:roleOf(t.party)||'عادية',count:0,USD:{in:0,out:0},SYP:{in:0,out:0},category:null};o.count++;o[t.cur][t.dir]=R2(o[t.cur][t.dir]+t.amt);if(t.dir==='out')o.category=t.cat});
     return{parties:Object.values(m).sort((x,y)=>y.count-x.count).slice(0,40),total_parties:Object.keys(m).length}}
   case 'calc':return{result:safeCalc(a.expression)};
-  case 'record_exchange':{const from=a.from==='USD'?'USD':'SYP',to=from==='SYP'?'USD':'SYP';if(!(+a.paid>0)||!(+a.got>0))throw new Error('مبالغ غير صالحة');if(!/^\d{4}-\d{2}-\d{2}$/.test(a.date||''))throw new Error('تاريخ غير صالح');
-    const mo=fxMatches(from,'out',+a.paid,a.date)[0],mi=fxMatches(to,'in',+a.got,a.date)[0];
-    if(!await ui.confirm(`تسجيل تصريف بتاريخ ${a.date}: دفعت ${fmtT(+a.paid,from)} واستلمت ${fmtT(+a.got,to)}${mo||mi?' (سأعلّم عمليات السجل المطابقة بدل إضافة جديدة)':''}`))return{done:false,reason:'رفض المستخدم'};
-    return{done:true,result:doExchange({from,to,paid:+a.paid,got:+a.got,date:a.date,note:a.note||'',useOut:mo&&mo.id,useIn:mi&&mi.id})}}
+  case 'record_exchange':{const p=+a.amount_syp,rt=+a.rate;if(!(p>0)||!(rt>0))throw new Error('مبلغ أو سعر غير صالح');if(!/^\d{4}-\d{2}-\d{2}$/.test(a.date||''))throw new Error('تاريخ غير صالح');
+    const mo=fxMatches('SYP','out',p,a.date)[0],mi=fxPair(mo,R2(p/rt),a.date),g=mi?mi.amt:R2(p/rt);
+    if(!mo&&p>sypAvail(a.date)+0.005)throw new Error('المبلغ أكبر من رصيد الليرة في ذلك اليوم ('+fmtT(sypAvail(a.date),'SYP')+')');
+    if(!await ui.confirm(`تصريف بتاريخ ${a.date}: ${fmtT(p,'SYP')} بسعر ${num(rt,'SYP')} = ${fmtT(g,'USD')}${mo||mi?' (سأعلّم عمليات السجل المطابقة)':''}`))return{done:false,reason:'رفض المستخدم'};
+    return{done:true,result:doExchange({from:'SYP',to:'USD',paid:p,got:g,date:a.date,note:a.note||'',useOut:mo&&mo.id,useIn:mi&&mi.id})}}
   case 'set_party_category':{const p=findParty(a.party);if(!p)throw new Error('الاسم غير موجود');if(!S.cats.includes(a.category)&&![IN_CAT,SAL_CAT].includes(a.category))throw new Error('البند غير موجود. البنود: '+S.cats.join('، '));
     const n=S.tx.filter(t=>normText(t.party||'')===p&&t.dir==='out').length;
     if(!await ui.confirm(`تغيير بند "${p}" إلى "${a.category}" في ${n} عملية`))return{done:false,reason:'رفض المستخدم'};
@@ -1061,39 +1086,49 @@ function insights(){
 
 // إعادة قراءة كل البيانات وحساب الأرصدة والشاشات من جديد
 window.refreshAll=function(){const b=$('#rfB');b.classList.add('spin');S=load();save();if(SEL){SEL=null;$('#selBar').classList.remove('on')}aiRefresh();render();setTimeout(()=>b.classList.remove('spin'),700);toast('تم تنشيط الحسابات: '+S.tx.length+' عملية')};
-// ---------- التصريف: تكتب ما دفعت وما استلمت ----------
-// إذا وُجدت نفس الدفعتين في السجل تُعلَّمان تصريفا، وإلا تُضاف عمليتا تصريف جديدتان
-function fxMatches(cur,dir,amt,date){return S.tx.filter(t=>t.cur===cur&&t.dir===dir&&!t.ex&&!isFx(t)&&Math.abs(t.amt-amt)<0.005&&Math.abs((new Date(t.date+'T12:00:00')-new Date(date+'T12:00:00'))/864e5)<=3).sort((a,b)=>Math.abs(new Date(a.date)-new Date(date))-Math.abs(new Date(b.date)-new Date(date)))}
+// ---------- التصريف: تكتب كم صرّفت من الليرة وسعر التصريف ----------
+// إن وُجدت الدفعتان في السجل تُعلَّمان تصريفا، وإلا تُضاف عمليتا تصريف. الليرة تنقص بقدر ما صُرّف ولا تنزل تحت الصفر
+// تشمل العمليات المعلّمة تصريفا سابقا، حتى لا يُسجَّل نفس التصريف مرتين
+function fxMatches(cur,dir,amt,date,tol){return S.tx.filter(t=>t.cur===cur&&t.dir===dir&&!t.ex&&Math.abs(t.amt-amt)<=(tol?amt*tol:0.005)&&Math.abs((new Date(t.date+'T12:00:00')-new Date(date+'T12:00:00'))/864e5)<=3).sort((a,b)=>Math.abs(a.amt-amt)-Math.abs(b.amt-amt)||Math.abs(new Date(a.date)-new Date(date))-Math.abs(new Date(b.date)-new Date(date)))}
 function doExchange(o){
-  // o: {from,to,paid,got,date,note,useOut,useIn}  useOut/useIn: id لعملية موجودة أو null
-  const rateTxt=o.from==='SYP'?`سعر ${num(o.paid/o.got,'SYP')}`:`سعر ${num(o.got/o.paid,'SYP')}`,note=(o.note?o.note+' · ':'')+rateTxt,res=[];
+  const rateTxt=`سعر ${num(o.paid/o.got,'SYP')}`,note=(o.note?o.note+' · ':'')+rateTxt,res=[];
   [['out',o.from,o.paid,o.useOut],['in',o.to,o.got,o.useIn]].forEach(([dir,cur,amt,use])=>{
     const ex=use&&S.tx.find(t=>t.id===use);
-    if(ex){ex.cat=FX_CAT;ex.note=ex.note?ex.note+' · '+rateTxt:rateTxt;res.push('marked')}
-    else{S.tx.push({id:uid(),src:'تصريف',hash:'x:'+uid(),date:o.date,time:'',dir,amt,cur,party:'تصريف',note,cat:FX_CAT});res.push('added')}
+    if(ex){if(!isFx(ex)||ex.cat!==FX_CAT){ex.cat=FX_CAT;ex.note=ex.note?ex.note+' · '+rateTxt:rateTxt}res.push('marked')}
+    else{S.tx.push({id:uid(),src:'تصريف',hash:'x:'+uid(),date:o.date,time:o.time||'23:59:00',dir,amt,cur,party:'تصريف',note,cat:FX_CAT});res.push('added')}
   });
-  save();render();return res;
+  S.set.fxRate=o.paid/o.got;save();render();return res;
 }
+// رصيد الليرة المتاح للتصريف حتى نهاية يوم معين
+// أقصى ما يمكن تصريفه في يوم: أقل رصيد ليرة من ذلك اليوم وما بعده، حتى لا يصير الرصيد سالبا في أي لحظة لاحقة
+function sypAvail(d){const k=d+' 23:59:00',l=recs().filter(t=>t.cur==='SYP').sort((a,b)=>tkey(a).localeCompare(tkey(b)));let bal=opening('SYP'),min=Infinity,started=false;
+  for(const t of l){if(!started&&tkey(t)>k){started=true;min=bal}bal+=t.dir==='in'?t.amt:-t.amt;if(started)min=Math.min(min,bal)}
+  if(!started)min=bal;return Math.max(0,R2(min))}
+// الدولار المقابل: من نفس الجهة التي استلمت الليرة خلال يوم، أو بمبلغ مطابق للناتج تقريبا (0.5%)
+function fxPair(mo,g,d){if(mo){const k=normText(mo.party);const x=S.tx.find(t=>t.cur==='USD'&&t.dir==='in'&&!t.ex&&normText(t.party)===k&&Math.abs((new Date(tkey(t).replace(' ','T'))-new Date(tkey(mo).replace(' ','T')))/864e5)<=1);if(x)return x}return g?fxMatches('USD','in',g,d,0.005)[0]||null:null}
+function lastSalary(){const l=S.tx.filter(t=>t.dir==='in'&&!t.ex&&t.cur==='SYP'&&roleOf(t.party)==='salary').sort((a,b)=>tkey(b).localeCompare(tkey(a)));return l[0]||null}
 window.fxSheet=function(){
-  let from='SYP';
-  openSheet(`<h3>تصريف</h3><p class="hint">اكتب كم دفعت وكم استلمت. ينقص المبلغ من عملة ويزيد في الأخرى، ولا يُحسب صرفا ولا واردا.</p>
-  <div class="seg" id="xDir"><button data-v="SYP" class="on">ليرة ← دولار</button><button data-v="USD">دولار ← ليرة</button></div>
-  <div class="g2"><div><label class="f" id="xPL">دفعت (ليرة)</label><input id="xPaid" inputmode="decimal"></div><div><label class="f" id="xGL">استلمت (دولار)</label><input id="xGot" inputmode="decimal"></div></div>
-  <p class="hint" id="xRate" style="margin-top:6px"></p>
-  <div class="g2"><div><label class="f">التاريخ</label><input id="xDate" type="date" value="${now.toISOString().slice(0,10)}"></div><div><label class="f">ملاحظة</label><input id="xNote" placeholder="اختياري"></div></div>
-  <div id="xFound"></div>
+  const ls=lastSalary(),d0=now.toISOString().slice(0,10);
+  openSheet(`<h3>تصريف الراتب إلى دولار</h3><p class="hint">اكتب كم ليرة صرّفت وسعر التصريف. تنقص الليرة بقدرها ويزيد الدولار، ولا يُحسب صرفا ولا واردا.</p>
+  <div class="g2"><div><label class="f">المبلغ بالليرة</label><input id="xPaid" inputmode="decimal" value="${ls?ls.amt:''}"></div><div><label class="f">سعر التصريف (ليرة للدولار)</label><input id="xRate" inputmode="decimal" value="${S.set.fxRate?Math.round(S.set.fxRate*100)/100:''}"></div></div>
+  ${ls?`<p class="hint" style="margin-top:6px">آخر راتب: ${fmtT(ls.amt,'SYP')} بتاريخ ${ls.date}</p>`:''}
+  <div class="g2"><div><label class="f">التاريخ</label><input id="xDate" type="date" value="${ls&&ls.date>d0?ls.date:d0}"></div><div><label class="f">ملاحظة</label><input id="xNote" placeholder="اختياري"></div></div>
+  <div class="sum" style="margin:12px 0 0"><div>تستلم<b class="in" id="xGot">—</b></div><div>يمكن تصريف حتى<b id="xAv">—</b></div></div>
+  <div id="xWarn"></div><div id="xFound"></div>
   <div class="acts"><button class="btn sec" onclick="closeSheet()">إلغاء</button><button class="btn" id="xSave">حفظ التصريف</button></div>`);
-  const to=()=>from==='SYP'?'USD':'SYP',nm=c=>c==='USD'?'دولار':'ليرة';
-  const upd=()=>{$('#xPL').textContent=`دفعت (${nm(from)})`;$('#xGL').textContent=`استلمت (${nm(to())})`;const p=parseNum($('#xPaid').value),g=parseNum($('#xGot').value);
-    $('#xRate').innerHTML=p>0&&g>0?`السعر: <b class="n">$1 = ${num(from==='SYP'?p/g:g/p,'SYP')} ل.س</b>`:'';
-    const d=$('#xDate').value,mo=p>0&&d?fxMatches(from,'out',p,d):[],mi=g>0&&d?fxMatches(to(),'in',g,d):[];
-    const opt=(l,name,lbl)=>l.length?`<label class="f">${lbl}</label><select id="${name}"><option value="">لا، أضف عملية تصريف جديدة</option>${l.map((t,i)=>`<option value="${t.id}" ${i===0?'selected':''}>نعم: ${t.date} ${esc(t.party)} ${fmtT(t.amt,t.cur)}</option>`).join('')}</select>`:'';
-    $('#xFound').innerHTML=mo.length||mi.length?`<div class="warn" style="margin:10px 0 0">وجدت في السجل عمليات بنفس المبلغ قريبة من التاريخ. إن كانت هي نفس التصريف أعلّمها تصريفا بدل إضافة عمليات جديدة، حتى لا يُحسب مرتين.${opt(mo,'xUO','الدفعة التي خرجت')}${opt(mi,'xUI','الدفعة التي دخلت')}</div>`:''};
-  $$('#xDir button').forEach(b=>b.onclick=()=>{from=b.dataset.v;$$('#xDir button').forEach(x=>x.classList.toggle('on',x===b));upd()});
-  ['#xPaid','#xGot','#xDate'].forEach(s=>$(s).oninput=upd);
-  $('#xSave').onclick=()=>{const p=parseNum($('#xPaid').value),g=parseNum($('#xGot').value),d=$('#xDate').value;if(!(p>0)||!(g>0))return toast('أدخل المبلغين');if(!d)return toast('أدخل التاريخ');
-    const r=doExchange({from,to:to(),paid:p,got:g,date:d,note:$('#xNote').value.trim(),useOut:$('#xUO')?$('#xUO').value:null,useIn:$('#xUI')?$('#xUI').value:null});
-    closeSheet();toast(`سُجّل التصريف: −${fmtT(p,from)} و +${fmtT(g,to())}${r.includes('marked')?' (من عمليات السجل)':''}`)};
+  let found={o:null,i:null};
+  const upd=()=>{const p=parseNum($('#xPaid').value),r=parseNum($('#xRate').value),d=$('#xDate').value,g=p>0&&r>0?R2(p/r):0;
+    $('#xGot').innerHTML=g?fmt(g,'USD'):'—';const av=d?sypAvail(d):0;$('#xAv').innerHTML=d?fmt(av,'SYP'):'—';
+    // المبلغ موجود في السجل؟ (إرسال ليرة بنفس المبلغ، واستلام دولار قريب من الناتج)
+    const mo=p>0&&d?fxMatches('SYP','out',p,d)[0]:null,mi=d?fxPair(mo,g,d):null;found={o:mo,i:mi};
+    const covered=mo?p:0;// إذا كانت الدفعة موجودة في السجل فهي محسوبة أصلا من الرصيد
+    $('#xWarn').innerHTML=p>0&&d&&!mo&&p>av?`<div class="warn" style="margin:10px 0 0">أقصى ما يمكن تصريفه في هذا اليوم ${fmtT(av,'SYP')}، حتى لا يصير رصيد الليرة سالبا بعد ذلك. ${av>0?`<button class="chip" onclick="$('#xPaid').value='${R2(av)}';$('#xPaid').oninput()">صرّف كل الرصيد</button>`:''}<br><small>إذا كان رصيدك أكبر في الحقيقة فأدخل "رصيد سابق" أولا.</small></div>`:'';
+    $('#xFound').innerHTML=mo||mi?`<div class="warn" style="margin:10px 0 0">وجدت هذا التصريف في السجل، فسأعلّمه تصريفا بدل إضافة عمليات جديدة حتى لا يُحسب مرتين:${mo?`<br>• ${mo.date} ${esc(mo.party)} −${fmtT(mo.amt,'SYP')}`:''}${mi?`<br>• ${mi.date} ${esc(mi.party)} +${fmtT(mi.amt,'USD')}`:''}</div>`:''};
+  ['#xPaid','#xRate','#xDate'].forEach(s=>$(s).oninput=upd);upd();
+  $('#xSave').onclick=()=>{const p=parseNum($('#xPaid').value),r=parseNum($('#xRate').value),d=$('#xDate').value;if(!(p>0))return toast('أدخل المبلغ بالليرة');if(!(r>0))return toast('أدخل سعر التصريف');if(!d)return toast('أدخل التاريخ');
+    if(!found.o&&p>sypAvail(d)+0.005)return toast('المبلغ أكبر من المسموح، وسيجعل رصيد الليرة سالبا');
+    const g=found.i?found.i.amt:R2(p/r),res=doExchange({from:'SYP',to:'USD',paid:p,got:g,date:d,note:$('#xNote').value.trim(),useOut:found.o&&found.o.id,useIn:found.i&&found.i.id});
+    closeSheet();toast(`سُجّل التصريف: −${fmtT(p,'SYP')} و +${fmtT(g,'USD')}${res.includes('marked')?' (من عمليات السجل)':''}`)};
 };
 // ---------- التحديث من GitHub ----------
 // build.js يكتبه GitHub Actions عند البناء: المستودع ورقم الإصدار
