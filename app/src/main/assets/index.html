@@ -168,7 +168,15 @@ label.f{display:block;font-size:13px;color:var(--mute);margin:10px 0 5px}
 .pl{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.14)}
 .plb{flex:1;font-size:13.5px}.plb small{display:block;font-size:11.5px;opacity:.8}.pl b{font-size:16px;white-space:nowrap}
 .pl.tot{border-bottom:0;padding-top:10px}.pl.tot .plb{font-weight:800;font-size:14.5px}.pl.tot b{font-size:20px}
-.dock{background:#fff;border-radius:24px;padding:14px;margin-bottom:12px;box-shadow:var(--sh);border:2px solid var(--pri2)}
+.rf{border:0;background:#fff;width:38px;height:38px;border-radius:12px;font-size:20px;color:var(--pri);box-shadow:var(--sh)}.rf.spin{animation:spin .7s linear}
+@keyframes spin{to{transform:rotate(-360deg)}}
+.dockmin{display:none;align-items:center;gap:10px;background:#fff;border-radius:18px;padding:6px 12px 6px 6px;margin-bottom:12px;box-shadow:var(--sh);border:2px solid var(--pri2)}
+.dockmin .mini{width:44px;height:44px;overflow:hidden;border-radius:50%;background:var(--pri2);flex:none}.dockmin .mini .emp{width:44px;height:48px}
+.dockmin b{flex:1;font-size:14px;color:var(--pri)}
+.dkop,.dkx{border:0;width:34px;height:34px;border-radius:50%;font-size:16px;font-weight:800;flex:none}
+.dkop{background:var(--pri);color:#fff}.dkx{position:absolute;top:10px;left:10px;background:#f0f4f2;color:var(--mute);z-index:2}
+.dock .bub{margin-left:34px}
+.dock{position:relative;background:#fff;border-radius:24px;padding:14px;margin-bottom:12px;box-shadow:var(--sh);border:2px solid var(--pri2)}
 .dk{display:flex;gap:10px;align-items:flex-start}
 .empw{width:92px;flex:none;text-align:center;cursor:pointer}.empw b{display:block;font-size:13px;color:var(--pri);margin-top:-4px}
 .bub{flex:1;background:var(--pri2);border-radius:16px 4px 16px 16px;padding:10px 12px;font-size:14px;line-height:1.7;max-height:230px;overflow-y:auto;position:relative;min-height:64px}
@@ -216,6 +224,7 @@ label.f{display:block;font-size:13px;color:var(--mute);margin:10px 0 5px}
 <body>
 <div class="bar"><div class="in">
   <h1>مصروفي</h1>
+  <button class="rf" id="rfB" onclick="refreshAll()" aria-label="تنشيط الحسابات" title="تنشيط الحسابات">↻</button>
   <div class="mode" id="pmode"><button data-v="m" class="on">شهر</button><button data-v="y">سنة</button></div>
   </div><div class="in" style="padding-top:0"><div class="per" style="flex:1;justify-content:space-between"><button id="pPrev" aria-label="السابق">&#8250;</button><span id="pLbl"></span><button id="pNext" aria-label="التالي">&#8249;</button></div>
 </div></div>
@@ -259,14 +268,14 @@ label.f{display:block;font-size:13px;color:var(--mute);margin:10px 0 5px}
   <button data-p="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>الإعدادات</button>
 </nav>
 
-<div class="selbar" id="selBar"><span id="selN"></span><button onclick="exSel(true)">استثناء</button><button onclick="exSel(false)">إلغاء الاستثناء</button><button onclick="endSel()" style="background:transparent;color:#fff">إنهاء</button></div>
+<div class="selbar" id="selBar"><span id="selN"></span><button onclick="exSel(true)">استثناء</button><button onclick="exSel(false)">إعادة</button><button onclick="delSel()" style="background:#fde8e1;color:#d9480f">حذف</button><button onclick="endSel()" style="background:transparent;color:#fff">إنهاء</button></div>
 <div class="sheet-bg" id="sheetBg"><div class="sheet" id="sheet"></div></div>
 <div id="toast"></div>
 <div id="printArea"></div>
 
 <script>
 'use strict';
-const VERSION='1.7.0',DEV_WA='https://wa.me/963968744241';
+const VERSION='1.8.0',DEV_WA='https://wa.me/963968744241';
 const MONTHS=['كانون الثاني','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','تشرين الأول','تشرين الثاني','كانون الأول'];
 const MSHORT=['ك2','شباط','آذار','نيسان','أيار','حزيران','تموز','آب','أيلول','ت1','ت2','ك1'];
 const PALETTE=['#0e7a63','#2f6fd6','#d9480f','#b7791f','#7c4dcc','#0e9384','#c2417a','#5f7a2b','#a16207','#6a7a74'];
@@ -286,7 +295,7 @@ function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2
 let S=load();
 function load(){
   let d=null;try{d=JSON.parse(localStorage.getItem(KEY))}catch(e){}d=d||{};
-  const s={tx:cleanTx(d.tx),cats:d.cats||DEF_CATS.slice(),learn:d.learn||{},roles:d.roles||{},maps:d.maps||{},set:Object.assign({rate:0,view:'sep',impCur:'SYP',ac:'USD'},d.set||{})};
+  const s={del:Array.isArray(d.del)?d.del.filter(x=>typeof x==='string').slice(-20000):[],tx:cleanTx(d.tx),cats:d.cats||DEF_CATS.slice(),learn:d.learn||{},roles:d.roles||{},maps:d.maps||{},set:Object.assign({rate:0,view:'sep',impCur:'SYP',ac:'USD'},d.set||{})};
   if(!s.cats.includes(FX_CAT))s.cats.splice(s.cats.length-1,0,FX_CAT);if(!s.cats.includes(UNC))s.cats.push(UNC);s.set.view='sep';
   return s;
 }
@@ -378,9 +387,9 @@ function legendRows(ent,total,cur,click){return ent.map(e=>`<div class="lr" ${cl
 function pStart(p=P){return p.m==='y'?p.k+'-01-01':p.k+'-01'}
 function pEnd(p=P){if(p.m==='y')return p.k+'-12-31';const [y,m]=p.k.split('-').map(Number);return p.k+'-'+String(new Date(y,m,0).getDate()).padStart(2,'0')}
 const opening=c=>{const v=+((S.set.open||{})[c]);return Number.isFinite(v)?v:0};
-function netAll(c){let n=0;for(const t of S.tx)if(t.cur===c)n+=t.dir==='in'?t.amt:-t.amt;return n}
-// الرصيد = رصيد البداية + كل الوارد - كل الصادر (يشمل التصريف والمستثناة لأنها حركة حقيقية في الحساب)
-function balTo(c,d,incl){let n=opening(c);for(const t of S.tx)if(t.cur===c&&(incl?t.date<=d:t.date<d))n+=t.dir==='in'?t.amt:-t.amt;return Math.round(n*100)/100}
+function netAll(c){let n=0;for(const t of S.tx)if(t.cur===c&&!t.ex)n+=t.dir==='in'?t.amt:-t.amt;return n}
+// الرصيد = رصيد البداية + كل الوارد - كل الصادر. يشمل التصريف، ولا يشمل المستثناة
+function balTo(c,d,incl){let n=opening(c);for(const t of S.tx)if(t.cur===c&&!t.ex&&(incl?t.date<=d:t.date<d))n+=t.dir==='in'?t.amt:-t.amt;return Math.round(n*100)/100}
 function exNet(list,c){let n=0;list.forEach(t=>{if(t.ex&&t.cur===c)n+=t.dir==='in'?t.amt:-t.amt});return n}
 function renderDash(){
   const el=$('#dashBody'),list=periodTx(),prev=S.tx.filter(t=>inP(t,pShift(P,-1)));
@@ -412,13 +421,12 @@ function renderDash(){
   // كيف تكوّن الرصيد
   const fr=(lbl,fn,cls='',sub='')=>`<tr class="${cls}"><td>${lbl}${sub?`<small>${sub}</small>`:''}</td>${['USD','SYP'].map(c=>`<td>${fn(c)}</td>`).join('')}</tr>`;
   const sg=(v,c)=>v?`<span class="${v<0?'out':'in'}">${v<0?'−':'+'}${fmt(Math.abs(v),c)}</span>`:'<span class="mute">—</span>';
-  h+=`<div class="card"><h3>كيف تكوّن الرصيد</h3><p class="hint">التصريف ينقل المال من الليرة إلى الدولار أو العكس، فلا يُحسب دخلا ولا مصروفا، لكنه يغيّر رصيد كل عملة.</p><table class="flow"><thead><tr><th></th><th>دولار</th><th>ليرة</th></tr></thead><tbody>
+  h+=`<div class="card"><h3>كيف تكوّن الرصيد</h3><p class="hint">التصريف ينقل المال من الليرة إلى الدولار أو العكس، فلا يُحسب دخلا ولا مصروفا، لكنه يغيّر رصيد كل عملة.${exN?` العمليات المستثناة (${exN}) خارج الحساب كليا.`:''}</p><table class="flow"><thead><tr><th></th><th>دولار</th><th>ليرة</th></tr></thead><tbody>
     ${fr('رصيد البداية',c=>fmt(balTo(c,ps,false),c),'tot')}
     ${fr('ورد',c=>sg(tot(list,c).i,c),'',' راتب وتحويلات')}
     ${fr('صرفت',c=>sg(-tot(list,c).o,c))}
     ${fr('تصريف داخل',c=>sg(fxTot(list,c).i,c))}
     ${fr('تصريف خارج',c=>sg(-fxTot(list,c).o,c))}
-    ${exN?fr('المستثناة',c=>sg(exNet(list,c),c),'',' صافي'):''}
     ${fr('رصيد النهاية',c=>`<b>${fmt(balTo(c,pe,true),c)}</b>`,'tot')}
   </tbody></table>${fxL.length?(()=>{const so=fxTot(list,'SYP'),ui=fxTot(list,'USD'),ar=so.o&&ui.i?so.o/ui.i:0;return ar?`<p class="hint" style="margin:10px 0 0">متوسط سعر تصريفك في ${pLabel()}: <b class="n">$1 = ${num(ar,'SYP')} ل.س</b> (${fxL.length} عملية)</p>`:''})():''}</div>`;
   const ACM=S.set.ac;
@@ -505,7 +513,9 @@ function startSel(){SEL=new Set();$('#selBtn').textContent='إنهاء';updSel()
 window.endSel=function(){SEL=null;$('#selBtn').textContent='تحديد';$('#selBar').classList.remove('on');renderTx()};
 function updSel(){$('#selBar').classList.toggle('on',!!SEL);$('#fab').style.display=SEL?'none':'block';if(SEL)$('#selN').textContent=SEL.size?`محدد ${SEL.size}`:'اضغط العمليات لتحديدها'}
 window.selTx=function(id){SEL.has(id)?SEL.delete(id):SEL.add(id);updSel();renderTx()};
-window.exSel=function(v){if(!SEL||!SEL.size)return toast('حدد عمليات أولا');let n=0;S.tx.forEach(t=>{if(SEL.has(t.id)){t.ex=v;n++}});save();toast(v?`استُثنيت ${n} عملية من الحساب`:`أُعيدت ${n} عملية إلى الحساب`);SEL.clear();updSel();renderTx()};
+window.exSel=function(v){if(!SEL||!SEL.size)return toast('حدد عمليات أولا');let n=0;S.tx.forEach(t=>{if(SEL.has(t.id)){t.ex=v;n++}});save();toast(v?`استُثنيت ${n} عملية من الحساب والرصيد`:`أُعيدت ${n} عملية إلى الحساب`);SEL.clear();updSel();render()};
+function delTx(ids){const set=new Set(ids),gone=S.tx.filter(t=>set.has(t.id));gone.forEach(t=>{if(t.hash&&!S.del.includes(t.hash))S.del.push(t.hash)});S.tx=S.tx.filter(t=>!set.has(t.id));save();return gone.length}
+window.delSel=function(){if(!SEL||!SEL.size)return toast('حدد عمليات أولا');if(!confirm(`حذف ${SEL.size} عملية نهائيا؟ لن تعود حتى لو استوردت السجل مرة أخرى.`))return;const n=delTx([...SEL]);toast(`حُذفت ${n} عملية`);SEL.clear();updSel();render()};
 $('#selBtn').onclick=()=>SEL?endSel():startSel();
 
 // ---------- التفاصيل ----------
@@ -587,7 +597,7 @@ window.editTx=function(id){
     }
     save();closeSheet();if(!inP(o))P=P.m==='m'?{m:'m',k:date.slice(0,7)}:{m:'y',k:date.slice(0,4)};render();toast('تم الحفظ');
   };
-  if(id)$('#eDel').onclick=()=>{if(!confirm('حذف هذه العملية؟'))return;S.tx=S.tx.filter(x=>x.id!==id);save();closeSheet();render();toast('تم الحذف')};
+  if(id)$('#eDel').onclick=()=>{if(!confirm('حذف هذه العملية نهائيا؟'))return;delTx([id]);closeSheet();render();toast('تم الحذف')};
 };
 
 // ---------- الاستيراد ----------
@@ -710,7 +720,7 @@ function handleTable(rows,name){
 let PV=null;
 function preview(p){if(PAGE!=='imp')go('imp');PV=p;PV.defDir='auto';PV.cur=S.set.impCur;if(p.recs.every(r=>!r.dir)){const g=dirOf(p.name);if(g)PV.defDir=g}drawPreview()}
 function finalRecs(){
-  const have=new Set(S.tx.map(t=>t.hash)),seen={};
+  const have=new Set(S.tx.map(t=>t.hash).concat(S.del)),seen={};
   return PV.recs.map(r=>{const x=Object.assign({},r);if(PV.defDir!=='auto')x.dir=PV.defDir;else if(!x.dir)x.dir='out';x.cur=x.cur||PV.cur;
     if(!x.hash){const k=[x.date,x.dir,x.amt,x.cur,normText(x.party)].join('|');seen[k]=(seen[k]||0)+1;x.hash=k+'#'+seen[k]}
     x.dup=have.has(x.hash);x.cat=catFor(x.party,x.note,x.dir);return x});
@@ -810,7 +820,13 @@ const TOOLS=[
  {name:'calc',write:0,d:'آلة حاسبة دقيقة لتعبير رياضي بالأرقام والعمليات + - * / ( ) %',p:{expression:{type:'string'}},req:['expression']},
  {name:'set_party_category',write:1,d:'تغيير بند كل عمليات اسم معين (يطلب تأكيد المستخدم)',p:{party:{type:'string'},category:{type:'string'}},req:['party','category']},
  {name:'set_party_role',write:1,d:'جعل اسم مرسل راتب (salary) أو صرافا (fx) أو عاديا (none) (يطلب تأكيد المستخدم)',p:{party:{type:'string'},role:{type:'string',enum:['salary','fx','none']}},req:['party','role']},
- {name:'set_excluded',write:1,d:'استثناء عمليات من الحساب أو إعادتها، بمعرفاتها id (يطلب تأكيد المستخدم)',p:{ids:{type:'array',items:{type:'string'}},excluded:{type:'boolean'}},req:['ids','excluded']}
+ {name:'set_excluded',write:1,d:'استثناء عمليات من الحساب أو إعادتها، بمعرفاتها id (يطلب تأكيد المستخدم)',p:{ids:{type:'array',items:{type:'string'}},excluded:{type:'boolean'}},req:['ids','excluded']},
+ {name:'update_transactions',write:1,d:'تعديل عمليات بمعرفاتها: البند أو الاسم أو الملاحظة أو المبلغ أو التاريخ YYYY-MM-DD أو العملة أو النوع (صرف/وارد). (يطلب تأكيد المستخدم)',p:{ids:{type:'array',items:{type:'string'}},changes:{type:'object',properties:{category:{type:'string'},party:{type:'string'},note:{type:'string'},amount:{type:'number'},date:{type:'string'},currency:{type:'string',enum:['USD','SYP']},type:{type:'string',enum:['صرف','وارد']}}}},req:['ids','changes']},
+ {name:'delete_transactions',write:1,d:'حذف عمليات نهائيا بمعرفاتها (لا تعود عند الاستيراد). (يطلب تأكيد المستخدم)',p:{ids:{type:'array',items:{type:'string'}}},req:['ids']},
+ {name:'add_transaction',write:1,d:'إضافة عملية يدوية. (يطلب تأكيد المستخدم)',p:{date:{type:'string'},type:{type:'string',enum:['صرف','وارد']},amount:{type:'number'},currency:{type:'string',enum:['USD','SYP']},party:{type:'string'},category:{type:'string'},note:{type:'string'}},req:['date','type','amount','currency']},
+ {name:'manage_category',write:1,d:'إدارة البنود: add إضافة، rename إعادة تسمية (مع نقل العمليات)، delete حذف (عملياته تصبح غير مصنف). (يطلب تأكيد المستخدم)',p:{action:{type:'string',enum:['add','rename','delete']},name:{type:'string'},new_name:{type:'string'}},req:['action','name']},
+ {name:'set_balance',write:1,d:'ضبط الرصيد الحالي الحقيقي في المحفظة كما يظهر في شام كاش، لكل عملة. (يطلب تأكيد المستخدم)',p:{USD:{type:'number'},SYP:{type:'number'}},req:[]},
+ {name:'set_exchange_rate',write:1,d:'ضبط سعر الصرف المستخدم في التصدير: كم ليرة للدولار. (يطلب تأكيد المستخدم)',p:{rate:{type:'number'}},req:['rate']}
 ];
 function findParty(q){const k=normText(q);const names=[...new Set(S.tx.map(t=>normText(t.party||'')).filter(Boolean))];return names.find(n=>n===k)||names.filter(n=>n.includes(k)).sort((a,b)=>a.length-b.length)[0]||null}
 function txOut(t){return{id:t.id,date:t.date,time:t.time||'',type:kind(t),amount:t.amt,currency:t.cur,party:t.party,category:t.cat,note:t.note}}
@@ -841,6 +857,37 @@ async function runTool(name,a,ui){
   case 'set_excluded':{const ids=new Set((a.ids||[]).map(String)),l=S.tx.filter(t=>ids.has(t.id));if(!l.length)throw new Error('لا توجد عمليات بهذه المعرفات');
     if(!await ui.confirm(`${a.excluded?'استثناء':'إعادة'} ${l.length} عملية${l.length<=3?': '+l.map(t=>t.party+' '+fmtT(t.amt,t.cur)).join('، '):''}`))return{done:false,reason:'رفض المستخدم'};
     l.forEach(t=>t.ex=!!a.excluded);save();render();return{done:true,changed:l.length}}
+  case 'update_transactions':{const ids=new Set((a.ids||[]).map(String)),l=S.tx.filter(t=>ids.has(t.id)),ch=a.changes||{};if(!l.length)throw new Error('لا توجد عمليات بهذه المعرفات');
+    const o={};if(ch.category!=null){if(![...S.cats,IN_CAT,SAL_CAT].includes(ch.category))throw new Error('البند غير موجود. البنود: '+S.cats.join('، '));o.cat=ch.category}
+    if(ch.party!=null)o.party=String(ch.party).slice(0,60);if(ch.note!=null)o.note=String(ch.note).slice(0,160);
+    if(ch.amount!=null){if(!(+ch.amount>0))throw new Error('مبلغ غير صالح');o.amt=+ch.amount}
+    if(ch.date!=null){if(!/^\d{4}-\d{2}-\d{2}$/.test(ch.date))throw new Error('تاريخ غير صالح');o.date=ch.date}
+    if(ch.currency!=null){if(!['USD','SYP'].includes(ch.currency))throw new Error('عملة غير صالحة');o.cur=ch.currency}
+    if(ch.type!=null){o.dir=ch.type==='وارد'?'in':ch.type==='صرف'?'out':null;if(!o.dir)throw new Error('نوع غير صالح')}
+    if(!Object.keys(o).length)throw new Error('لا تغييرات');
+    const desc=Object.entries(o).map(([k,v])=>({cat:'البند',party:'الاسم',note:'الملاحظة',amt:'المبلغ',date:'التاريخ',cur:'العملة',dir:'النوع'}[k]+': '+(k==='dir'?(v==='in'?'وارد':'صرف'):v))).join('، ');
+    if(!await ui.confirm(`تعديل ${l.length} عملية${l.length<=3?' ('+l.map(t=>t.party+' '+fmtT(t.amt,t.cur)).join('، ')+')':''} ← ${desc}`))return{done:false,reason:'رفض المستخدم'};
+    l.forEach(t=>Object.assign(t,o));save();render();return{done:true,changed:l.length}}
+  case 'delete_transactions':{const ids=(a.ids||[]).map(String),l=S.tx.filter(t=>ids.includes(t.id));if(!l.length)throw new Error('لا توجد عمليات بهذه المعرفات');
+    if(!await ui.confirm(`حذف ${l.length} عملية نهائيا${l.length<=3?': '+l.map(t=>t.date+' '+t.party+' '+fmtT(t.amt,t.cur)).join('، '):''}`))return{done:false,reason:'رفض المستخدم'};
+    const n=delTx(l.map(t=>t.id));render();return{done:true,deleted:n}}
+  case 'add_transaction':{if(!/^\d{4}-\d{2}-\d{2}$/.test(a.date||''))throw new Error('تاريخ غير صالح');if(!(+a.amount>0))throw new Error('مبلغ غير صالح');if(!['USD','SYP'].includes(a.currency))throw new Error('عملة غير صالحة');
+    const dir=a.type==='وارد'?'in':'out',party=String(a.party||'').slice(0,60),cat=a.category&&[...S.cats,IN_CAT,SAL_CAT].includes(a.category)?a.category:catFor(party,a.note||'',dir);
+    if(!await ui.confirm(`إضافة ${dir==='in'?'وارد':'صرف'} ${fmtT(+a.amount,a.currency)} بتاريخ ${a.date}${party?' - '+party:''} (${cat})`))return{done:false,reason:'رفض المستخدم'};
+    const t={id:uid(),src:'سامي',hash:'m:'+uid(),date:a.date,dir,amt:+a.amount,cur:a.currency,party,note:String(a.note||'').slice(0,160),cat};S.tx.push(t);save();render();return{done:true,id:t.id}}
+  case 'manage_category':{const nm=String(a.name||'').trim().slice(0,40),nn=String(a.new_name||'').trim().slice(0,40);if(!nm)throw new Error('اسم البند مطلوب');
+    if(a.action==='add'){if(S.cats.includes(nm))throw new Error('البند موجود');if(!await ui.confirm(`إضافة بند "${nm}"`))return{done:false,reason:'رفض المستخدم'};S.cats.splice(S.cats.length-1,0,nm);save();render();return{done:true}}
+    if(!S.cats.includes(nm))throw new Error('البند غير موجود. البنود: '+S.cats.join('، '));if([UNC,FX_CAT].includes(nm))throw new Error('هذا البند أساسي ولا يُعدّل');
+    const n=S.tx.filter(t=>t.cat===nm).length;
+    if(a.action==='rename'){if(!nn||S.cats.includes(nn))throw new Error('الاسم الجديد فارغ أو موجود');if(!await ui.confirm(`إعادة تسمية بند "${nm}" إلى "${nn}" (${n} عملية)`))return{done:false,reason:'رفض المستخدم'};
+      S.cats[S.cats.indexOf(nm)]=nn;S.tx.forEach(t=>{if(t.cat===nm)t.cat=nn});Object.keys(S.learn).forEach(k=>{if(S.learn[k]===nm)S.learn[k]=nn});save();render();return{done:true,changed:n}}
+    if(a.action==='delete'){if(!await ui.confirm(`حذف بند "${nm}"، وعملياته (${n}) تصبح "${UNC}"`))return{done:false,reason:'رفض المستخدم'};
+      S.cats.splice(S.cats.indexOf(nm),1);S.tx.forEach(t=>{if(t.cat===nm)t.cat=UNC});Object.keys(S.learn).forEach(k=>{if(S.learn[k]===nm)delete S.learn[k]});save();render();return{done:true,changed:n}}
+    throw new Error('action غير صالح')}
+  case 'set_balance':{const o={};['USD','SYP'].forEach(c=>{if(a[c]!=null&&isFinite(+a[c]))o[c]=+a[c]});if(!Object.keys(o).length)throw new Error('أعط رصيد الدولار أو الليرة');
+    if(!await ui.confirm('ضبط الرصيد الحالي: '+Object.entries(o).map(([c,v])=>fmtT(v,c)).join(' و')))return{done:false,reason:'رفض المستخدم'};
+    S.set.open=Object.assign({USD:opening('USD'),SYP:opening('SYP')},S.set.open||{});Object.entries(o).forEach(([c,v])=>S.set.open[c]=R2(v-netAll(c)));save();render();return{done:true,wallet_now:{USD:R2(opening('USD')+netAll('USD')),SYP:R2(opening('SYP')+netAll('SYP'))}}}
+  case 'set_exchange_rate':{if(!(+a.rate>0))throw new Error('سعر غير صالح');if(!await ui.confirm(`ضبط سعر الصرف: 1$ = ${num(+a.rate,'SYP')} ل.س`))return{done:false,reason:'رفض المستخدم'};S.set.rate=+a.rate;save();render();return{done:true}}
   }
   throw new Error('أداة غير معروفة');
 }
@@ -851,7 +898,7 @@ function sysPrompt(){
 السجل من ${ds[0]||'-'} إلى ${ds[ds.length-1]||'-'}، ${S.tx.length} عملية. البنود: ${S.cats.join('، ')}.
 قواعد الحساب: الدولار والليرة منفصلان دائما ولا تجمعهما. التصريف (مع الصراف) لا يُحسب واردا ولا صرفا لكنه ينقل الرصيد بين العملتين. الراتب وارد من "مرسل الراتب". المستثناة لا تدخل في الوارد والصرف.
 ابدأ كل رد بوسم واحد يعبّر عن وضع المستخدم المالي فيما تجيب عنه: [سعيد] أو [حزين] أو [عادي].
-عندما يطلب المستخدم تغييرا استخدم أدوات التعديل، والتطبيق سيطلب تأكيده. عند النصيحة كن عمليا ومحددا بالأرقام.`;
+لديك صلاحيات واسعة داخل التطبيق: تعديل أي عملية (البند، الاسم، الملاحظة، المبلغ، التاريخ، العملة، النوع)، وحذف العمليات، وإضافة عمليات، وإدارة البنود، وضبط الرصيد وسعر الصرف، والاستثناء، وتحديد الراتب والصراف. ابحث أولا بـ query_transactions لتعرف المعرفات، ثم نفّذ. التطبيق يطلب تأكيد المستخدم قبل كل تغيير. المستثناة والمحذوفة لا تدخل في الرصيد. عند النصيحة كن عمليا ومحددا بالأرقام.`;
 }
 function toolSpecs(kindP){return TOOLS.map(t=>{const schema={type:'object',properties:t.p,required:t.req};return kindP==='anthropic'?{name:t.name,description:t.d,input_schema:schema}:{type:'function',function:{name:t.name,description:t.d,parameters:schema}}})}
 let AIH=[];// سجل المحادثة بصيغة المزود
@@ -885,7 +932,7 @@ async function aiAsk(text,ui){
   ui.say('توقفت بعد عدة خطوات. اسألني بطريقة أبسط.');
 }
 // ---- الموظف: أيقونة متحركة في الصفحة الأولى ----
-const TOOL_LBL={get_overview:'أراجع الملخص...',query_transactions:'أبحث في العمليات...',group_totals:'أجمع الأرقام...',list_parties:'أراجع الأسماء...',calc:'أحسب...',set_party_category:'أجهّز تغيير البند...',set_party_role:'أجهّز تغيير نوع الاسم...',set_excluded:'أجهّز الاستثناء...'};
+const TOOL_LBL={update_transactions:'أجهّز التعديل...',delete_transactions:'أجهّز الحذف...',add_transaction:'أجهّز الإضافة...',manage_category:'أجهّز تعديل البنود...',set_balance:'أجهّز ضبط الرصيد...',set_exchange_rate:'أجهّز سعر الصرف...',get_overview:'أراجع الملخص...',query_transactions:'أبحث في العمليات...',group_totals:'أجمع الأرقام...',list_parties:'أراجع الأسماء...',calc:'أحسب...',set_party_category:'أجهّز تغيير البند...',set_party_role:'أجهّز تغيير نوع الاسم...',set_excluded:'أجهّز الاستثناء...'};
 function mdLite(s){return esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^\s*[-•]\s+/gm,'• ').replace(/\n/g,'<br>')}
 const EMP=`<svg class="emp" viewBox="0 0 120 130" aria-hidden="true"><ellipse cx="60" cy="126" rx="34" ry="4" fill="rgba(0,0,0,.08)" class="shd"/><g class="bob">
 <path d="M22 126c2-22 17-34 38-34s36 12 38 34z" fill="#0e7a63"/><path d="M48 93l12 20 12-20z" fill="#fff"/><path d="M57.5 97h5l2.5 15-5 6-5-6z" fill="#c98a06"/>
@@ -911,14 +958,15 @@ function renderDock(){
   const d=$('#aiDock');if(!aiCfg()){d.innerHTML='';return}
   if(d.dataset.on)return;d.dataset.on=1;
   const m=dataMood(),hi={h:'شهرك جيد حتى الآن، صرفت أقل مما ورد. اسألني ما تريد.',s:'صرفت هذا الشهر أكثر مما ورد، أو رصيدك يحتاج انتباها. اسألني لنرى أين نوفّر.',n:'أهلا، أنا سامي مساعدك المالي. أقرأ سجلك وأحسب وأنصح، وأنفذ أوامرك بعد تأكيدك.'}[m];
-  d.innerHTML=`<div class="dock"><div class="dk"><div class="empw" onclick="setMood(MOOD==='h'?'n':'h')">${EMP}<b>سامي</b></div><div class="bub" id="aiBub">${esc(hi)}</div></div>
+  d.innerHTML=`<div class="dockmin" id="dkMin"><span class="mini">${EMP}</span><b>سامي، مساعدك المالي</b><button class="dkop" onclick="aiMin(false)" aria-label="فتح">✓</button></div><div class="dock" id="dkFull"><button class="dkx" onclick="aiMin(true)" aria-label="إغلاق">✕</button><div class="dk"><div class="empw" onclick="setMood(MOOD==='h'?'n':'h')">${EMP}<b>سامي</b></div><div class="bub" id="aiBub">${esc(hi)}</div></div>
     <div id="aiConf"></div>
     <div class="dkin"><input id="aiIn" placeholder="اكتب لسامي سؤالا أو أمرا..." enterkeyhint="send"><button class="btn" id="aiSendB" onclick="aiSend()">إرسال</button></div>
     <div class="chips" id="aiSug" style="margin-top:8px">${['كيف كان صرفي هذا الشهر؟','كم بقي معي؟','أين أوفّر؟','قارن آخر 3 أشهر'].map(s=>`<button class="chip" onclick="aiSend(${esc(JSON.stringify(s))})">${s}</button>`).join('')}</div>
     <div class="dkl"><button onclick="toggleHist()" id="aiHB">المحادثة</button><button onclick="aiReset()">محادثة جديدة</button></div><div id="aiHist" style="display:none"></div></div>`;
-  setMood(m);
+  setMood(m);aiMin(!!S.set.aiMin,1);
   $('#aiIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();aiSend()}});
 }
+window.aiMin=function(v,quiet){S.set.aiMin=v;if(!quiet)save();$('#dkMin').style.display=v?'flex':'none';$('#dkFull').style.display=v?'none':'block'};
 const HIST=[];
 function addHist(who,t){HIST.push({who,t});$('#aiHB').textContent=`المحادثة (${HIST.filter(x=>x.who==='me').length})`;if($('#aiHist').style.display!=='none')drawHist()}
 function drawHist(){$('#aiHist').innerHTML=HIST.map(x=>`<div class="am ${x.who}">${x.who==='bot'?mdLite(x.t):esc(x.t)}</div>`).join('')||'<p class="hint">لا محادثة بعد.</p>';$('#aiHist').scrollTop=1e6}
@@ -968,6 +1016,8 @@ function insights(){
   return out.slice(0,5);
 }
 
+// إعادة قراءة كل البيانات وحساب الأرصدة والشاشات من جديد
+window.refreshAll=function(){const b=$('#rfB');b.classList.add('spin');S=load();save();if(SEL){SEL=null;$('#selBar').classList.remove('on')}aiRefresh();render();setTimeout(()=>b.classList.remove('spin'),700);toast('تم تنشيط الحسابات: '+S.tx.length+' عملية')};
 // ---------- التحديث من GitHub ----------
 // build.js يكتبه GitHub Actions عند البناء: المستودع ورقم الإصدار
 let UPD=null;
