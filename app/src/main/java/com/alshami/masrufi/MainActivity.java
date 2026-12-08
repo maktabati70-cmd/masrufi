@@ -30,11 +30,22 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.Set;
 import java.util.ArrayList;
 
 public class MainActivity extends Activity {
     private static final int MAX_BYTES = 15 * 1024 * 1024;
     private static final int REQ_FILE = 7;
+    // التطبيق يتصل فقط بخدمات الذكاء الاصطناعي هذه، وبـ GitHub للتحقق من التحديثات
+    private static final Set<String> AI_HOSTS = new HashSet<>(Arrays.asList(
+            "api.anthropic.com", "api.openai.com", "generativelanguage.googleapis.com", "api.deepseek.com", "openrouter.ai", "api.groq.com",
+            "api.github.com"));
     private WebView web;
     private volatile String pending;
     private ValueCallback<Uri[]> fileCb;
@@ -196,6 +207,36 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 return "تعذر الحفظ: " + e.getMessage();
             }
+        }
+
+        @JavascriptInterface
+        public void http(final String id, final String method, final String url, final String headersJson, final String body) {
+            new Thread(() -> {
+                String res;
+                try {
+                    URL u = new URL(url);
+                    if (!"https".equals(u.getProtocol()) || !AI_HOSTS.contains(u.getHost())) throw new Exception("عنوان غير مسموح");
+                    HttpURLConnection c = (HttpURLConnection) u.openConnection();
+                    c.setConnectTimeout(20000);
+                    c.setReadTimeout(120000);
+                    boolean post = !"GET".equals(method);
+                    c.setRequestMethod(post ? "POST" : "GET");
+                    c.setDoOutput(post);
+                    JSONObject h = new JSONObject(headersJson);
+                    Iterator<String> it = h.keys();
+                    while (it.hasNext()) { String k = it.next(); c.setRequestProperty(k, h.getString(k)); }
+                    if (post) try (OutputStream o = c.getOutputStream()) { o.write(body.getBytes(StandardCharsets.UTF_8)); }
+                    int code = c.getResponseCode();
+                    InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
+                    ByteArrayOutputStream out = new ByteArrayOutputStream();
+                    if (in != null) { byte[] buf = new byte[8192]; int n; while ((n = in.read(buf)) != -1) out.write(buf, 0, n); in.close(); }
+                    res = json("status", String.valueOf(code), "body", out.toString("UTF-8"));
+                } catch (Exception e) {
+                    res = json("status", "0", "body", String.valueOf(e.getMessage()));
+                }
+                final String js = "window.aiCb&&aiCb(" + JSONObject.quote(id) + "," + JSONObject.quote(res) + ")";
+                runOnUiThread(() -> web.evaluateJavascript(js, null));
+            }).start();
         }
 
         @JavascriptInterface
